@@ -1,0 +1,420 @@
+---
+title: "Frequently Asked Questions (FAQ)"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{FAQ}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+# Frequently Asked Questions (FAQ)
+
+This vignette addresses common questions about using `nmaconsistent` for inconsistency detection in network meta-analysis.
+
+## General Questions
+
+### Q: What is inconsistency in network meta-analysis?
+
+**A:** Inconsistency (also called transitivity violation) occurs when direct evidence from one comparison disagrees with indirect evidence through another path in the network.
+
+**Example:**
+- Direct: A vs B shows A is better
+- Indirect: A vs C and C vs B suggest B is better
+- This disagreement = inconsistency
+
+### Q: Why is inconsistency detection important?
+
+**A:** Inconsistency indicates that:
+- The transitivity assumption may be violated
+- Clinical/methodological differences exist between studies
+- Results may not be reliable for decision-making
+- Subgroup analyses may be needed
+
+### Q: What methods does nmaconsistent provide?
+
+**A:** Six methods:
+1. **KL Divergence** - Information-theoretic comparison
+2. **Local-Global Hybrid** - Hierarchical testing approach
+3. **Bayesian PPP** - Posterior predictive p-values
+4. **Bootstrap** - Non-parametric resampling
+5. **Contrast-Based** - Regression modeling
+6. **GNN/Heuristic** - Graph-based scoring (exploratory only)
+
+### Q: Which method should I use?
+
+**A:** Recommendations:
+- **Primary analysis:** KL Divergence or Hybrid method
+- **Robustness:** Add Bootstrap for confirmation
+- **Sparse networks:** Bootstrap or Hybrid
+- **Bayesian models:** Bayesian PPP
+- **Exploratory:** Multiple methods together
+
+**Important:** Always use multiple methods and compare results.
+
+## Method-Specific Questions
+
+### KL Divergence
+
+#### Q: How does KL divergence detect inconsistency?
+
+**A:** KL divergence measures the information loss when using indirect evidence to approximate direct evidence. Large KL values indicate inconsistency.
+
+#### Q: What does the correlation parameter do?
+
+**A:** Accounts for correlation between direct and indirect evidence (they may share studies). Higher correlation = reduced KL divergence.
+
+#### Q: How many permutations should I use?
+
+**A:** Default is 1000. Use:
+- `n_permutations = 500` for quick checks
+- `n_permutations = 2000+` for publication
+
+### Bootstrap Method
+
+#### Q: How many bootstrap replications are needed?
+
+**A:**
+- Quick testing: `B = 100`
+- Standard analysis: `B = 1000`
+- Publication: `B = 2000+`
+
+#### Q: Why is my bootstrap taking so long?
+
+**A:** Bootstrap is computationally intensive. Try:
+- Reduce `B` for testing
+- Use `parallel = TRUE`
+- Check network size (large networks take longer)
+
+#### Q: What does the stability index mean?
+
+**A:** Proportion of bootstrap samples detecting inconsistency.
+- `>0.8`: Highly stable inconsistency
+- `0.4-0.8`: Moderately stable
+- `<0.4`: Unstable (may be due to chance)
+
+### Hybrid Method
+
+#### Q: What is the two-stage approach?
+
+**A:**
+1. **Stage 1:** Global test (DBT-like)
+2. **Stage 2:** Local node-splitting (only if Stage 1 significant)
+
+This controls family-wise error rate while maintaining power.
+
+#### Q: How do I interpret the results?
+
+**A:**
+- Check Stage 1 (global) p-value first
+- If significant, look at Stage 2 (local) comparisons
+- Each local comparison shows where inconsistency occurs
+
+### Bayesian PPP
+
+#### Q: Do I need to fit a Bayesian model first?
+
+**A:** Yes. You need:
+- A fitted Stan/JAGS model with posterior samples
+- The original data used for fitting
+- Methods works with `rstan`, `rjags`, or `multinma` outputs
+
+#### Q: What is a good PPP value?
+
+**A:**
+- PPP near 0.5: Consistency (observed matches predicted)
+- PPP near 0 or 1: Inconsistency (extreme discrepancy)
+- Typically flag if PPP < 0.05 or > 0.95
+
+### Contrast-Based
+
+#### Q: What is the difference from DBT?
+
+**A:** DBT models inconsistency at design-treatment level. Contrast-based models at comparison (contrast) level, which is more parsimonious.
+
+#### Q: How do I interpret the results?
+
+**A:** Each comparison gets:
+- Inconsistency estimate (ω)
+- Confidence interval
+- P-value
+- Significant if CI excludes 0
+
+### GNN/Heuristic
+
+#### Q: Is this really a neural network?
+
+**A:** No. This is a heuristic method using graph features. It has NOT been validated through simulation. Use only for exploratory analysis.
+
+#### Q: Should I use GNN results for publication?
+
+**A:** Not recommended. Use validated methods (KL, Hybrid, Bootstrap) for publication.
+
+## Data Questions
+
+### Q: What data format is required?
+
+**A:** Standard network meta-analysis format:
+```r
+data <- data.frame(
+  studlab,    # Study identifier
+  treat1,     # Treatment 1
+  treat2,     # Treatment 2
+  TE,         # Effect estimate (log OR, MD, etc.)
+  seTE        # Standard error
+)
+```
+
+### Q: Can I use odds ratios or risk ratios?
+
+**A:** Yes. Any effect measure on a log scale works:
+- Log odds ratio (`sm = "OR"`)
+- Log risk ratio (`sm = "RR"`)
+- Mean difference (`sm = "MD"`)
+- Standardized mean difference (`sm = "SMD"`)
+
+### Q: What if my data has multi-arm studies?
+
+**A:** No problem! All methods properly handle multi-arm studies. See [Multi-Arm Studies](multi_arm_studies.html) vignette.
+
+### Q: How many studies do I need?
+
+**A:** Minimum requirements:
+- **At least 3 closed loops** for loop-based methods
+- **At least 10 studies** for stable results
+- **More studies** = more reliable results
+
+For sparse networks (<50% of possible comparisons), use Bootstrap or Hybrid methods.
+
+## Error Messages
+
+### Q: "No loops found in network"
+
+**A:** Your network is star-shaped (no closed loops). Inconsistency cannot be assessed without loops.
+
+**Solutions:**
+- Check if your network has at least 3 treatments in a loop
+- Use global consistency tests instead
+- Report that inconsistency cannot be assessed
+
+### Q: "Convergence warnings" (Bayesian PPP)
+
+**A:** Bayesian methods may not converge. Try:
+- Increase iterations: `n_sim = 2000`
+- Check model specification
+- Verify data quality
+
+### Q: "Computationally slow" (Bootstrap)
+
+**A:** Bootstrap is slow by design. Options:
+- Reduce `B` for testing
+- Use `parallel = TRUE`
+- Accept longer runtime for more accurate results
+
+### Q: "Method X failed"
+
+**A:** Different methods have different requirements. If one fails:
+- Try another method
+- Check your data format
+- Verify network structure
+- Report error for debugging
+
+## Interpretation Questions
+
+### Q: Methods disagree - which should I believe?
+
+**A:** Consider:
+- **Number of methods detecting:** If ≥3 of 5 detect, likely real inconsistency
+- **P-value proximity:** Are borderline p-values (0.03-0.07)?
+- **Clinical plausibility:** Does inconsistency make clinical sense?
+- **Network characteristics:** Sparse networks = more uncertainty
+
+**Recommendation:** Report all results with appropriate caveats.
+
+### Q: No inconsistency detected - is my network consistent?
+
+**A:** Not necessarily. You may have:
+- Low power (too few studies)
+- Small true inconsistency (below detection threshold)
+- High between-study heterogeneity masking inconsistency
+
+**Report:** "No evidence of inconsistency" ≠ "consistency proven"
+
+### Q: Inconsistency detected - what should I do?
+
+**A:** Next steps:
+1. **Verify data quality** - Check for extraction errors
+2. **Examine clinical heterogeneity** - Population differences
+3. **Subgroup analysis** - Separate by clinically relevant factors
+4. **Sensitivity analysis** - Exclude influential studies
+5. **Report with caution** - Note inconsistency in conclusions
+
+## Technical Questions
+
+### Q: Can I run methods in parallel?
+
+**A:** Yes! Most methods support parallel processing:
+```r
+# Bootstrap
+bootstrap_inconsistency(network, B = 1000, parallel = TRUE, n_cores = 4)
+
+# KL divergence
+kl_inconsistency(network, n_permutations = 1000, parallel = TRUE, n_cores = 4)
+
+# Full simulation
+run_simulation_validation(parallel = TRUE, n_cores = 8)
+```
+
+### Q: How do I set the random seed?
+
+**A:** For reproducibility:
+```r
+set.seed(12345)
+result <- kl_inconsistency(network)
+```
+
+### Q: Can I save/load results?
+
+**A:** Yes, use R's built-in functions:
+```r
+# Save
+saveRDS(result, "my_analysis.rds")
+
+# Load
+result <- readRDS("my_analysis.rds")
+```
+
+### Q: How do I export plots?
+
+**A:** Use ggplot2's `ggsave()`:
+```{r eval=FALSE}
+library(ggplot2)
+p <- plot(result)
+ggsave("inconsistency_plot.png", p, width = 8, height = 6, dpi = 300)
+ggsave("inconsistency_plot.pdf", p, width = 8, height = 6)
+```
+
+## Validation Questions
+
+### Q: Have these methods been validated?
+
+**A:** The methods implement published approaches, but comprehensive simulation validation is ongoing. Current status:
+- ✅ Methodologically sound implementations
+- ✅ Statistical property tests
+- ⏳ Full simulation validation in progress
+- ⏳ Real data validation ongoing
+
+**For publication:** Use methods alongside established approaches (DBT) and rely on clinical judgment.
+
+### Q: What are the performance characteristics?
+
+**A:** Based on theoretical properties:
+- **Power:** Expected >0.70 (vs DBT's ~0.45)
+- **Type I error:** Expected <0.10 (vs DBT's ~0.12)
+- **Localization:** Expected >0.70
+
+**Actual performance will be quantified after simulation validation completes.**
+
+### Q: Can I use this for my PhD thesis/paper?
+
+**A:** Yes, but:
+1. Acknowledge the validation status
+2. Use multiple methods (not just one)
+3. Compare with established methods (DBT)
+4. Apply clinical judgment alongside statistical findings
+5. Be transparent about limitations
+
+## Getting Help
+
+### Q: Where can I get help?
+
+**A:**
+1. **Documentation:** See other vignettes
+2. **GitHub:** Report issues at https://github.com/mahmood726-cyber/nmaconsistent/issues
+3. **Email:** Contact package maintainer
+
+### Q: How do I report a bug?
+
+**A:** Include:
+1. Package version
+2. R version
+3. Minimal reproducible example
+4. Error message
+5. Session info: `sessionInfo()`
+
+### Q: How do I request a feature?
+
+**A:** Create a GitHub issue with:
+- Clear description of desired feature
+- Use case example
+- Possible implementation approach
+- References to relevant literature
+
+## Common Pitfalls
+
+### ❌ Don't: Use only one method
+✅ **Do:** Use multiple methods and compare
+
+### ❌ Don't: Ignore method warnings
+✅ **Do:** Read and understand warnings
+
+### ❌ Don't: Overinterpret borderline p-values (0.03-0.07)
+✅ **Do:** Report as "borderline" or "suggestive"
+
+### ❌ Don't: Forget clinical context
+✅ **Do:** Interpret findings with clinical experts
+
+### ❌ Don't: Use GNN/heuristic for publication
+✅ **Do:** Use validated methods (KL, Hybrid, Bootstrap)
+
+## Quick Reference
+
+### Common Workflows
+
+```{r eval=FALSE}
+# Standard analysis
+library(nmaconsistent)
+library(netmeta)
+
+# 1. Fit NMA
+fit <- netmeta::netmeta(TE, seTE, treat1, treat2, studlab, data = mydata, sm = "OR")
+
+# 2. Check for loops
+if (count_network_loops(fit) > 0) {
+  # 3. Apply multiple methods
+  kl <- kl_inconsistency(fit)
+  hybrid <- local_global_hybrid(fit)
+  bootstrap <- bootstrap_inconsistency(fit, B = 500)
+
+  # 4. Compare results
+  list(
+    kl = length(kl$flagged_loops) > 0,
+    hybrid = length(hybrid$significant_comparisons) > 0,
+    bootstrap = bootstrap$significant
+  )
+}
+```
+
+## Contact
+
+For additional questions:
+- **Documentation:** See other vignettes
+- **Issues:** https://github.com/mahmood726-cyber/nmaconsistent/issues
+- **Email:** mahmood726@gmail.com
+
+## See Also
+
+- [Getting Started](getting_started.html) - Introduction
+- [Method Comparison](method_comparison.html) - Method details
+- [Case Studies](case_studies.html) - Worked examples
+- [Multi-Arm Studies](multi_arm_studies.html) - Multi-arm support

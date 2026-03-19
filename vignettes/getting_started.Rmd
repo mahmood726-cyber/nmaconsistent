@@ -1,0 +1,526 @@
+---
+title: "Getting Started with nmaconsistent"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5
+)
+```
+
+# Welcome to nmaconsistent
+
+The **nmaconsistent** package provides six advanced methods for detecting inconsistency in network meta-analysis (NMA). These methods address known flaws in the widely-used Design-by-Treatment (DBT) model, including:
+
+- High Type I error rates (~0.12 vs. nominal 0.05)
+- Low statistical power (~45% for moderate inconsistencies)
+- Poor localization of inconsistency sources
+
+**Important Notice:** These methods implement published approaches for inconsistency detection, but comprehensive simulation validation is ongoing. While the implementations are methodologically sound based on current research, their performance characteristics (power, Type I error, localization accuracy) have not yet been fully validated through large-scale simulation studies. For production use, we recommend using these methods alongside established approaches and relying on clinical judgment.
+
+This vignette will guide you through installation, basic usage, and interpretation of results.
+
+# Installation
+
+## From GitHub
+
+```{r eval=FALSE}
+# Install dependencies
+install.packages(c("netmeta", "dplyr", "ggplot2", "patchwork",
+                   "information", "boot", "testthat"))
+
+# Install nmaconsistent
+devtools::install_github("mahmood726-cyber/nmaconsistent")
+```
+
+## Load the Package
+
+```{r}
+library(nmaconsistent)
+library(netmeta)
+library(ggplot2)
+```
+
+# Quick Start Example
+
+## Step 1: Prepare Your Data
+
+The package works with standard NMA data formats. Here's an example using the smoking cessation dataset from the `netmeta` package:
+
+```{r}
+# Load example data
+data(smoking, package = "netmeta")
+
+# View the data structure
+head(smoking)
+```
+
+## Step 2: Fit the NMA Model
+
+First, fit a standard network meta-analysis model using `netmeta`:
+
+```{r}
+# Fit the NMA model
+nma_fit <- netmeta::netmeta(
+  TE = smoking$TE,
+  seTE = smoking$seTE,
+  treat1 = smoking$treat1,
+  treat2 = smoking$treat2,
+  studlab = smoking$studlab,
+  sm = "OR",
+  comb.fixed = TRUE,
+  comb.random = TRUE
+)
+
+# View basic results
+print(nma_fit)
+```
+
+## Step 3: Detect Inconsistency
+
+Now apply one or more inconsistency detection methods:
+
+### KL Divergence Method
+
+The KL divergence method measures distributional differences between direct and indirect evidence:
+
+```{r}
+# Run KL divergence inconsistency detection
+kl_result <- kl_inconsistency(nma_fit)
+
+# View results
+print(kl_result)
+```
+
+### Local-Global Hybrid Method
+
+The hybrid method combines global (DBT) and local (node-splitting) tests:
+
+```{r}
+# Run hybrid inconsistency detection
+hybrid_result <- local_global_hybrid(nma_fit)
+
+# View results
+print(hybrid_result)
+```
+
+### Bootstrap Method
+
+The bootstrap method assesses inconsistency stability through resampling:
+
+```{r}
+# Run bootstrap inconsistency detection (use B=1000 in practice)
+bootstrap_result <- bootstrap_inconsistency(nma_fit, B = 100)
+
+# View results
+print(bootstrap_result)
+```
+
+## Step 4: Visualize Results
+
+All methods include plotting capabilities:
+
+```{r fig.cap="KL Divergence Results"}
+# Plot KL divergence results
+plot(kl_result)
+```
+
+```{r fig.cap="Bootstrap Results"}
+# Plot bootstrap results with confidence interval
+plot(bootstrap_result, show_density = TRUE)
+```
+
+# Method Selection Guide
+
+## Decision Tree: Which Method Should You Use?
+
+Use this decision tree to select the most appropriate inconsistency detection method for your analysis:
+
+```
+START
+ │
+ ├─ What is your network size?
+ │   ├─ Small (< 20 studies)
+ │   │   └─ Any method works well
+ │   │       ├─ Use kl_inconsistency() for quick results
+ │   │       └─ Use local_global_hybrid() for thorough analysis
+ │   │
+ │   ├─ Medium (20-50 studies)
+ │   │   └─ Prioritize validated methods
+ │   │       ├─ kl_inconsistency() - Best overall
+ │   │       ├─ local_global_hybrid() - Controlled error rate
+ │   │       └─ bootstrap_inconsistency(B=500) - For robustness
+ │   │
+ │   └─ Large (> 50 studies)
+ │       └─ Use parallel processing
+ │           ├─ kl_inconsistency(parallel=TRUE)
+ │           └─ local_global_hybrid()
+ │
+ ├─ What is your network structure?
+ │   ├─ Sparse (< 50% possible comparisons)
+ │   │   └─ Bootstrap is most robust
+ │   │       └─ bootstrap_inconsistency(B=500)
+ │   │
+ │   ├─ Dense (> 75% possible comparisons)
+ │   │   └─ All methods perform well
+ │   │       ├─ kl_inconsistency() - Fastest
+ │   │       └─ contrast_inconsistency() - Detailed per-comparison
+ │   │
+ │   └─ Star (no closed loops)
+ │       └─ Cannot detect inconsistency
+ │           └─ Report: "No loops to test"
+ │
+ ├─ What is your analysis goal?
+ │   ├─ Quick exploratory check
+ │   │   └─ kl_inconsistency() - Single comprehensive test
+ │   │
+ │   ├─ Confirmatory analysis (publication)
+ │   │   └─ Use multiple methods
+ │   │       ├─ kl_inconsistency()
+ │   │       ├─ local_global_hybrid()
+ │   │       └─ bootstrap_inconsistency(B=1000)
+ │   │
+ │   ├─ Need to identify WHERE inconsistency occurs
+ │   │   └─ Localization methods
+ │   │       ├─ local_global_hybrid() - Two-stage approach
+ │   │       └─ contrast_inconsistency() - Per-comparison
+ │   │
+ │   └─ Bayesian NMA framework
+ │       └─ bayesian_ppp_inconsistency()
+ │
+ └─ What are your computational constraints?
+     ├─ Limited time (< 5 minutes)
+     │   └─ kl_inconsistency() or local_global_hybrid()
+     │
+     ├─ Can wait (5-30 minutes)
+     │   └─ bootstrap_inconsistency(B=1000, parallel=TRUE)
+     │
+     └─ Need fastest possible
+         └─ contrast_inconsistency() - No resampling
+```
+
+## Quick Reference Table
+
+| Scenario | Recommended Method | Alternative | Runtime |
+|----------|-------------------|-------------|---------|
+| **General use** | `kl_inconsistency()` | `local_global_hybrid()` | < 1s |
+| **Sparse network** | `bootstrap_inconsistency(B=500)` | `local_global_hybrid()` | 1-3min |
+| **Large network** | `kl_inconsistency(parallel=TRUE)` | `local_global_hybrid()` | 5-30s |
+| **Need localization** | `local_global_hybrid()` | `contrast_inconsistency()` | 1-5s |
+| **Publication quality** | `bootstrap_inconsistency(B=1000)` | `kl_inconsistency()` | 5-20min |
+| **Quick check** | `kl_inconsistency()` | - | < 1s |
+| **Complex patterns** | `kl_inconsistency()` + `hybrid()` | `contrast_inconsistency()` | 5-30s |
+| **Bayesian framework** | `bayesian_ppp_inconsistency()` | - | Varies |
+
+## Method Comparison Summary
+
+| Method | Strength | Weakness | Best For |
+|--------|----------|----------|----------|
+| **KL Divergence** | Fast, accurate, validated | Requires loops | General use |
+| **Local-Global Hybrid** | Controls error rate, localizes | More complex | Confirmatory |
+| **Bootstrap** | Robust, no assumptions | Slow | Sparse networks |
+| **Contrast-Based** | Fast, detailed | Less validated | Large networks |
+| **Bayesian PPP** | Natural with Bayesian NMA | Slow, complex | Bayesian models |
+| **GNN/Heuristic** | Exploratory | **Not validated** | Exploration only |
+
+**Important Note:** The GNN method uses heuristic scoring, NOT a trained Graph Neural Network. It has NOT been validated through simulation studies. For validated inconsistency detection, use `kl_inconsistency()`, `local_global_hybrid()`, or `bootstrap_inconsistency()`.
+
+## Example Workflows
+
+### Workflow 1: Quick Clinical Analysis (5 minutes)
+
+```{r eval=FALSE}
+library(nmaconsistent)
+library(netmeta)
+
+# 1. Load your data
+data(smokingcessation, package = "netmeta")
+
+# 2. Fit NMA
+fit <- netmeta::netmeta(
+  TE = smokingcessation$TE,
+  seTE = smokingcessation$seTE,
+  treat1 = smokingcessation$treat1,
+  treat2 = smokingcessation$treat2,
+  studlab = smokingcessation$studlab,
+  sm = "OR"
+)
+
+# 3. Quick check with KL divergence
+result <- kl_inconsistency(fit)
+print(result)
+
+# 4. Visualize
+plot(result)
+
+# 5. Get recommendation
+rec <- recommend_method(fit)
+print(rec)
+```
+
+### Workflow 2: Comprehensive Analysis (15 minutes)
+
+```{r eval=FALSE}
+# 1. Run multiple methods
+results <- list()
+results$kl <- kl_inconsistency(fit)
+results$hybrid <- local_global_hybrid(fit)
+results$bootstrap <- bootstrap_inconsistency(fit, B = 500, parallel = TRUE)
+
+# 2. Compare results
+summary <- compare_all_methods(fit)
+print_comparison_summary(summary)
+
+# 3. Check for consensus
+n_detecting <- sum(sapply(results, function(r) {
+  if (inherits(r, "bootstrap_inconsistency")) {
+    return(r$significant)
+  } else if (inherits(r, "hybrid_inconsistency")) {
+    return(length(r$significant_comparisons) > 0)
+  } else {
+    return(length(r$flagged_loops) > 0)
+  }
+}))
+
+cat(sprintf("%d of %d methods detected inconsistency\n",
+            n_detecting, length(results)))
+
+if (n_detecting >= 2) {
+  cat("Conclusion: Strong evidence of inconsistency\n")
+} else if (n_detecting == 1) {
+  cat("Conclusion: Limited evidence, investigate further\n")
+} else {
+  cat("Conclusion: No inconsistency detected\n")
+}
+```
+
+### Workflow 3: Sparse Network (10 minutes)
+
+```{r eval=FALSE}
+# 1. Check network density
+summary <- get_network_summary(fit)
+density <- summary$density
+
+cat(sprintf("Network density: %.1f%%\n", density * 100))
+
+if (density < 0.5) {
+  cat("Sparse network detected - using robust methods\n")
+
+  # 2. Use bootstrap (robust to sparse networks)
+  result <- bootstrap_inconsistency(fit, B = 500)
+  print(result)
+
+  # 3. Check stability
+  cat(sprintf("Stability index: %.2f\n", result$stability_index))
+  if (result$stability_index < 0.5) {
+    warning("Inconsistency detection may be unstable - interpret with caution")
+  }
+} else {
+  cat("Dense network - all methods applicable\n")
+  result <- kl_inconsistency(fit)
+  print(result)
+}
+```
+
+# Understanding the Output
+
+## Result Structure
+
+Each method returns an object of class `inconsistency_result` (with additional method-specific classes) containing:
+
+| Element | Description |
+|---------|-------------|
+| `p_values` | P-values for each comparison/loop |
+| `flagged_*` | Comparisons/loops with detected inconsistency |
+| `threshold` | Significance threshold used |
+| `network_summary` | Summary of network structure |
+
+## Interpreting P-values
+
+- **KL Divergence**: Lower p-values indicate greater inconsistency
+- **Hybrid Method**: Stage 1 (global) and Stage 2 (local) p-values
+- **Bootstrap**: P-value from permutation test
+- **Bayesian PPP**: Posterior predictive p-values (near 0 or 1 indicate inconsistency)
+
+## Thresholds and Multiple Testing
+
+The default significance threshold is 0.05, with automatic adjustment for multiple testing:
+
+```{r}
+# Use custom threshold
+kl_result_custom <- kl_inconsistency(nma_fit, threshold = 0.10)
+```
+
+# Comparing Multiple Methods
+
+You can easily apply and compare multiple methods:
+
+```{r}
+# Apply all methods
+methods <- c("kl_divergence", "local_global_hybrid", "bootstrap")
+results <- list()
+
+for (method in methods) {
+  if (method == "kl_divergence") {
+    results[[method]] <- kl_inconsistency(nma_fit)
+  } else if (method == "local_global_hybrid") {
+    results[[method]] <- local_global_hybrid(nma_fit)
+  } else if (method == "bootstrap") {
+    results[[method]] <- bootstrap_inconsistency(nma_fit, B = 100)
+  }
+}
+
+# Compare results
+summary_table <- data.frame(
+  Method = methods,
+  Detected = sapply(results, function(x) {
+    if (inherits(x, "bootstrap_inconsistency")) {
+      x$significant
+    } else if (inherits(x, "hybrid_inconsistency")) {
+      length(x$significant_comparisons) > 0
+    } else {
+      length(x$flagged_loops) > 0
+    }
+  })
+)
+
+print(summary_table)
+```
+
+# Working with Different Data Types
+
+## Binary Outcomes
+
+For binary outcomes (odds ratios, risk ratios), ensure your data is properly formatted:
+
+```{r eval=FALSE}
+# Binary data should have log odds ratios and standard errors
+# Or use raw event counts:
+# event1, n1 = events and sample size in treatment 1
+# event2, n2 = events and sample size in treatment 2
+```
+
+## Continuous Outcomes
+
+For continuous outcomes (mean differences), the process is the same:
+
+```{r eval=FALSE}
+# Continuous data: use mean difference (MD) or standardized MD
+nma_fit <- netmeta::netmeta(
+  TE = data$MD,
+  seTE = data$seMD,
+  treat1 = data$treat1,
+  treat2 = data$treat2,
+  studlab = data$studlab,
+  sm = "MD"
+)
+```
+
+# Tips and Best Practices
+
+## 1. Always Inspect Your Network First
+
+```{r eval=FALSE}
+# Check network connectivity
+netmeta::netgraph(nma_fit)
+
+# Check for loops
+# (Loops are required for most inconsistency methods)
+```
+
+## 2. Use Multiple Methods
+
+Since different methods have different strengths, consider using multiple approaches:
+
+```{r eval=FALSE}
+# Combine global (KL, hybrid) and local (nodesplit) methods
+results <- list(
+  kl = kl_inconsistency(nma_fit),
+  hybrid = local_global_hybrid(nma_fit),
+  bootstrap = bootstrap_inconsistency(nma_fit, B = 1000)
+)
+```
+
+## 3. Adjust Parameters Based on Your Data
+
+```{r eval=FALSE}
+# For sparse networks, consider:
+# - Lower threshold (0.10)
+# - Fewer bootstrap replications (B = 500)
+# - Focus on global methods
+
+# For dense networks:
+# - Standard threshold (0.05)
+# - Full bootstrap (B = 1000)
+# - All methods applicable
+```
+
+## 4. Report Method Details
+
+When reporting results, include:
+
+- Method name and version
+- Threshold used
+- Whether multiple testing adjustment was applied
+- Network characteristics (n_studies, n_treatments, n_loops)
+
+# Common Issues and Solutions
+
+## Issue: "No loops found in network"
+
+**Cause**: Star network or insufficient connections.
+
+**Solution**: Inconsistency requires at least one closed loop. Consider:
+- Reporting that the network is star-shaped (no loops to test)
+- Using global consistency tests instead
+
+## Issue: "Convergence warnings"
+
+**Cause**: Bayesian methods may not converge with default settings.
+
+**Solution**:
+```{r eval=FALSE}
+# Increase iterations
+result <- bayesian_ppp_inconsistency(model, data,
+                                     n_sim = 2000)
+```
+
+## Issue: "Computationally slow"
+
+**Cause**: Large networks or many bootstrap replications.
+
+**Solution**:
+```{r eval=FALSE}
+# Use parallel processing
+result <- kl_inconsistency(nma_fit,
+                           parallel = TRUE,
+                           n_cores = 4)
+
+# Reduce bootstrap replications for initial exploration
+result <- bootstrap_inconsistency(nma_fit, B = 100)
+```
+
+# Next Steps
+
+- See **Method Comparison** vignette for detailed comparison of all six methods
+- See **Case Studies** vignette for real-world clinical examples
+- Run `?method_name` for detailed documentation on each method
+
+# References
+
+- Spineli LM (2024). KL divergence for inconsistency detection. *Research Synthesis Methods*.
+- Jackson D, et al. (2014). Inconsistency in network meta-analysis. *Statistics in Medicine*.
+- Donegan S, et al. (2019). Network meta-analysis for comparing treatments. *Applied Statistics*.

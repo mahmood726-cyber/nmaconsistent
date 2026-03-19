@@ -1,0 +1,260 @@
+---
+title: "Quick Start Guide"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Quick Start}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+# Quick Start Guide
+
+Get started with **nmaconsistent** in 5 minutes!
+
+## Installation
+
+```r
+# Install from CRAN (when available)
+install.packages("nmaconsistent")
+
+# Or install from GitHub
+devtools::install_github("your-repo/nmaconsistent")
+
+# Load the package
+library(nmaconsistent)
+```
+
+## Basic Usage in 3 Steps
+
+### Step 1: Load Your Data
+
+```r
+library(nmaconsistent)
+library(netmeta)
+
+# Load example dataset from netmeta package
+# This is the smoking cessation network meta-analysis data
+data(smokingcessation, package = "netmeta")
+```
+
+### Step 2: Fit Network Meta-Analysis
+
+```r
+# Fit the NMA model using netmeta
+fit <- netmeta::netmeta(
+  TE = smokingcessation$TE,
+  seTE = smokingcessation$seTE,
+  treat1 = smokingcessation$treat1,
+  treat2 = smokingcessation$treat2,
+  studlab = smokingcessation$studlab,
+  sm = "OR"  # Odds ratio as effect measure
+)
+
+# View basic network information
+print(fit)
+```
+
+### Step 3: Detect Inconsistency
+
+```r
+# Apply KL divergence method (recommended for most cases)
+result <- kl_inconsistency(fit)
+
+# View results
+print(result)
+```
+
+## Understanding the Output
+
+The output shows:
+
+- **Flagged loops**: Loops with detected inconsistency
+- **P-values**: Statistical significance for each loop
+- **KL statistics**: Magnitude of inconsistency
+
+```r
+# Example output interpretation:
+# Inconsistency detected in loop: A-B-C
+# KL divergence: 2.34, p-value: 0.023
+# Interpretation: Significant inconsistency between treatments A, B, C
+```
+
+## Visualizing Results
+
+```r
+# Plot the inconsistency results
+plot(result)
+
+# Network graph highlighting inconsistency
+plot_network_with_inconsistency(fit, result)
+```
+
+## Using Multiple Methods
+
+For robustness, use multiple methods:
+
+```r
+# Run all methods
+results <- compare_all_methods(fit)
+
+# Print comparison summary
+print_comparison_summary(results)
+```
+
+Output:
+
+| Method     | Detected | Significant | Runtime |
+|------------|----------|-------------|---------|
+| KL Divergence    | Yes      | Yes         | 1.2s    |
+| Hybrid           | Yes      | Yes         | 0.9s    |
+| Bootstrap        | Yes      | Yes         | 4.5s    |
+| Contrast-Based   | No       | No          | 1.1s    |
+
+## Getting Recommendations
+
+Not sure which method to use? Get AI-style recommendations:
+
+```r
+recommendation <- recommend_method(fit, purpose = "confirmatory")
+
+cat("Recommended:", recommendation$primary, "\n")
+cat("Rationale:", recommendation$rationale, "\n")
+```
+
+## Common Workflows
+
+### Workflow 1: Quick Check (5 minutes)
+
+```r
+# Fit NMA
+fit <- netmeta::netmeta(TE, seTE, treat1, treat2, studlab, data)
+
+# Quick check with one method
+result <- kl_inconsistency(fit)
+print(result)
+```
+
+### Workflow 2: Comprehensive Analysis (15 minutes)
+
+```r
+# Fit NMA
+fit <- netmeta::netmeta(TE, seTE, treat1, treat2, studlab, data)
+
+# Compare all methods
+comparison <- compare_all_methods(fit)
+
+# View summary
+print_comparison_summary(comparison)
+
+# Create visualizations
+plot_method_comparison(comparison$results)
+```
+
+### Workflow 3: Export Report
+
+```r
+# Run analysis
+comparison <- compare_all_methods(fit)
+
+# Export to CSV
+export_comparison(comparison, output_dir = "my_results")
+
+# Files created:
+# - my_results/comparison_summary.csv
+# - my_results/comparison_detailed.csv
+# - my_results/comparison_recommendation.csv
+```
+
+## Handling Multi-Arm Studies
+
+All methods properly handle multi-arm trials (studies comparing >2 treatments):
+
+```r
+# The smokingcessation dataset contains multi-arm studies
+# Methods automatically handle the correlation structure
+
+# Check which studies have multiple arms
+library(dplyr)
+study_arms <- smokingcessation %>%
+  group_by(studlab) %>%
+  summarise(n_arms = n(), .groups = "drop") %>%
+  filter(n_arms > 2)
+
+print(study_arms)
+
+# Run analysis - multi-arm correlation is handled automatically
+result <- kl_inconsistency(fit)
+```
+
+## Troubleshooting
+
+### "No loops found in network"
+
+Your network is star-shaped (no closed loops). Inconsistency cannot be assessed without loops.
+
+**Solution**: Check network structure:
+```r
+plot(fit)  # Visualize network
+count_network_loops(fit)  # Count loops
+```
+
+### "Computationally slow" (bootstrap)
+
+Bootstrap is computationally intensive by design.
+
+**Solutions**:
+```r
+# Reduce iterations for testing
+bootstrap_inconsistency(fit, B = 100)
+
+# Use parallel processing
+bootstrap_inconsistency(fit, B = 1000, parallel = TRUE, n_cores = 4)
+
+# Use faster method
+kl_inconsistency(fit)  # Much faster
+```
+
+### Methods disagree on results
+
+This is expected! Different methods have different sensitivities.
+
+**Recommendations**:
+- If ≥3 of 5 methods detect: Strong evidence of inconsistency
+- If 1-2 methods detect: Limited evidence, investigate further
+- Always use clinical judgment alongside statistical findings
+
+## Next Steps
+
+- **[Method Comparison](method_comparison.html)** - Detailed comparison of all methods
+- **[Case Studies](case_studies.html)** - Worked examples
+- **[FAQ](faq.html)** - Common questions
+- **[Simulation Validation](simulation_validation.html)** - Running validation studies
+
+## Getting Help
+
+- **Documentation**: See other vignettes
+- **Issues**: https://github.com/your-repo/nmaconsistent/issues
+- **Email**: mahmood726@gmail.com
+
+## Citation
+
+If you use nmaconsistent, please cite:
+
+```r
+citation("nmaconsistent")
+```
+
+---
+
+**Ready to detect inconsistency? Let's get started!** 🚀

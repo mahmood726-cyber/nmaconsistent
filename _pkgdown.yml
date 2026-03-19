@@ -1,0 +1,251 @@
+# pkgdown configuration for nmaconsistent
+# https://pkgdown.r-lib.org/
+
+url: https://mahmood726-cyber.github.io/nmaconsistent/
+
+template:
+  bootstrap: 5
+  bootswatch: flatly
+  theme: github-light
+
+development:
+  mode: release
+
+home:
+  title: "nmaconsistent"
+  strip_header: true
+
+navbar:
+  structure:
+    left:
+    - home
+    - intro
+    - reference
+    - articles
+    - news
+    - github
+    right:
+    - search
+
+  components:
+    home:
+      icon: fas fa-home fa-lg
+      href: index.html
+    intro:
+      text: Get started
+      icon: fas fa-book fa-lg
+      href: articles/getting_started.html
+    reference:
+      text: Reference
+      icon: fas fa-code fa-lg
+      href: reference/index.html
+    articles:
+      text: Vignettes
+      icon: fas fa-file-alt fa-lg
+      menu:
+      - text: Getting Started
+        href: articles/getting_started.html
+      - text: Method Comparison
+        href: articles/method_comparison.html
+      - text: Case Studies
+        href: articles/case_studies.html
+      - text: Simulation Validation
+        href: articles/simulation_validation.html
+      - text: Real Data Examples
+        href: articles/real_data_examples.html
+      - text: Multi-Arm Studies
+        href: articles/multi_arm_studies.html
+      - text: FAQ
+        href: articles/faq.html
+    news:
+      text: News
+      icon: fas fa-newspaper fa-lg
+      href: news/index.html
+    github:
+      icon: fab fa-github fa-lg
+      href: https://github.com/mahmood726-cyber/nmaconsistent
+
+reference:
+  - title: Inconsistency Detection Methods
+    desc: Main functions for detecting inconsistency in network meta-analysis
+    contents:
+      - kl_inconsistency
+      - local_global_hybrid
+      - bayesian_ppp_inconsistency
+      - bootstrap_inconsistency
+      - contrast_inconsistency
+      - gnn_inconsistency
+
+  - title: Method Comparison and Recommendation
+    desc: Functions for comparing methods and getting recommendations
+    contents:
+      - compare_all_methods
+      - print_comparison_summary
+      - export_comparison
+      - recommend_method
+      - create_method_decision_tree
+      - navigate_tree
+
+  - title: Visualization Functions
+    desc: Plotting and visualization tools
+    contents:
+      - plot_method_comparison
+      - plot_inconsistency_heatmap
+      - plot_network_with_inconsistency
+      - plot_validation_results
+      - create_comparison_report
+
+  - title: Benchmarking and Performance
+    desc: Performance testing and benchmarking tools
+    contents:
+      - benchmark_methods
+      - profile_method
+      - stress_test_method
+      - compare_scalability
+      - performance_report
+      - plot_benchmark_results
+      - plot_scalability_results
+
+  - title: Validation Framework
+    desc: Simulation and validation tools
+    contents:
+      - run_quick_validation
+      - run_mini_validation
+      - run_simulation_validation
+
+  - title: Network Analysis Helpers
+    desc: Utility functions for network analysis
+    contents:
+      - count_network_loops
+      - network_density
+      - create_mock_netmeta
+      - has_loops
+      - get_network_summary
+      - create_inconsistency_summary
+
+  - title: Multi-Arm Study Support
+    desc: Functions for handling multi-arm studies
+    contents:
+      - identify_multi_arm_studies
+      - calculate_multi_arm_covariance
+      - identify_multi_arm_structure
+      - adjust_nodesplit_se_multi_arm
+      - verify_multi_arm_structure
+      - test_multi_arm_covariance
+
+  - title: Datasets
+    desc: Example datasets for testing and demonstration
+    contents:
+      - smoking
+      - thrombolysis
+      - depression_cipriani
+      - diabetes_sglt2
+      - multiarm_example
+      - consistent_network
+      - inconsistent_network
+
+  - title: Internal Utilities
+    desc: Internal helper functions (not typically called by users)
+    contents:
+      - simulate_nma_data
+      - apply_inconsistency_method
+      - estimate_direct_indirect_correlation
+      - build_nma_covariance_matrix
+      - starts_with("check_")
+      - starts_with("prepare_")
+      - starts_with("extract_")
+      - starts_with("get_")
+      - starts_with("pretty_")
+      - starts_with("format_")
+
+articles:
+  - title: Introduction
+    contents:
+    - getting_started
+  - title: Methods
+    contents:
+    - method_comparison
+  - title: Examples
+    contents:
+    - case_studies
+    - real_data_examples
+    - multi_arm_studies
+  - title: Validation
+    contents:
+    - simulation_validation
+    - faq
+
+news:
+  - title: Version 0.2.0
+    href: news/index.html
+    contents:
+    - Added multi-arm study support across all methods
+    - Fixed 10 methodological issues
+    - Added 4 new vignettes
+    - Added visualization functions
+    - Added method comparison and recommendation tools
+    - Added benchmarking utilities
+    - Added real datasets
+
+  - title: Version 0.1.0
+    href: news/index.html
+    contents:
+    - Initial release
+    - Six inconsistency detection methods
+    - Basic documentation
+
+authors:
+  Mahmood Ahmad:
+    href: https://github.com/mahmood726-cyber
+
+toc:
+  depth: 3
+
+figures:
+  dev: ragg::agg_png
+  dpi: 96
+  dev.args: []
+  fig.ext: png
+  fig.width: 7
+  fig.height: ~
+  fig.retina: 2
+  bg: NA
+  other.params: []
+
+footer:
+  structure:
+    left:
+    - developed_by
+    - from_article
+    right:
+    - built_with
+    - repository
+    - citation
+
+  components:
+    built_with:
+      icon: fa-hammer
+      text: Built with [R](https://www.r-project.org/) and [pkgdown](https://pkgdown.r-lib.org/)
+
+repo:
+  url:
+    home: https://github.com/mahmood726-cyber/nmaconsistent/
+    source: https://github.com/mahmood726-cyber/nmaconsistent/
+    issue: https://github.com/mahmood726-cyber/nmaconsistent/issues/
+    user: https://github.com/mahmood726-cyber
+
+deploy:
+  install_metadata: true
+  metadata:
+    include_R: true
+    include_package: true
+    include_support: true
+
+search:
+  skip: false
+  mode: auto
+  tokenize_and_search: true
+
+codecov:
+  branch: main
+  url: https://codecov.io/gh/mahmood726-cyber/nmaconsistent

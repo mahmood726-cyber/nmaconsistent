@@ -1,0 +1,437 @@
+---
+title: "Simulation Validation with nmaconsistent"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Simulation Validation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 8,
+  fig.height = 6
+)
+```
+
+# Simulation Validation with nmaconsistent
+
+This vignette demonstrates how to run simulation validation studies to assess the performance of inconsistency detection methods in `nmaconsistent`.
+
+## Introduction
+
+Simulation validation is essential for understanding the statistical properties of inconsistency detection methods. This package provides two approaches:
+
+1. **Quick Validation** - Fast testing with limited scenarios (5-10 minutes)
+2. **Full Validation** - Comprehensive study with 300+ scenarios (several hours)
+
+## Quick Validation
+
+The quickest way to validate the methods is using the `run_quick_validation()` function.
+
+### Running Quick Validation
+
+```{r eval=FALSE}
+library(nmaconsistent)
+
+# Load the validation functions
+source("R/quick_validation.R")
+
+# Run quick validation
+results <- run_quick_validation()
+
+# View performance summary
+print(results$performance)
+
+# View detailed results
+head(results$detailed)
+```
+
+### Quick Validation Design
+
+The quick validation uses a simplified factorial design:
+
+- **Topologies:** Dense, Sparse, Star (3 types)
+- **Patterns:** None, Single Loop (2 types)
+- **Magnitudes:** 0 (consistent), 0.5 (inconsistent) (2 levels)
+- **Replications:** 10 per scenario
+- **Methods:** KL Divergence, Hybrid, Bootstrap, Contrast (4 methods)
+
+**Total simulations:** 3 × 2 × 2 × 10 × 4 = 480
+
+### Interpreting Results
+
+The output includes three key metrics:
+
+```{r eval=FALSE}
+# Power: Proportion of true inconsistencies detected
+# Target: > 0.70
+print(results$performance$power)
+
+# Type I Error: False positive rate when no inconsistency
+# Target: < 0.10
+print(results$performance$type_I_error)
+
+# Runtime: Computation time in seconds
+print(results$performance$mean_runtime)
+```
+
+## Full Simulation Validation
+
+For comprehensive evaluation, use the full simulation framework.
+
+### Full Validation Design
+
+The full validation uses a complete factorial design:
+
+- **Topologies (10 types):** Dense, Sparse, Star, Loop, Scale-Free, Small-World, Geometric, Bipartite, Realistic, Disconnected
+- **Patterns (6 types):** None, Single Loop, Multiple Loops, Design-Specific, Magnitude-Dependent, Random
+- **Magnitudes (5 levels):** 0, 0.1, 0.3, 0.5, 0.8
+- **Replications:** 1000 per scenario
+- **Methods:** All 6 methods
+
+**Total simulations:** 10 × 6 × 5 × 1000 × 6 = 1,800,000
+
+### Running Full Validation
+
+```{r eval=FALSE}
+library(nmaconsistent)
+
+# Run full simulation study (requires significant time)
+results <- run_simulation_validation(
+  n_scenarios = 300,  # All combinations of topology × pattern × magnitude
+  n_replications = 1000,
+  methods = c("kl_divergence", "local_global_hybrid", "bootstrap",
+              "contrast_based", "gnn"),
+  parallel = TRUE,
+  n_cores = 4,
+  output_dir = "outputs/simulations",
+  seed = 12345
+)
+
+# View results
+print(results)
+
+# Plot performance metrics
+plot(results, metric = "power")
+plot(results, metric = "type_I_error")
+plot(results, metric = "runtime")
+```
+
+### Parallel Processing
+
+The full simulation study supports parallel processing:
+
+```{r eval=FALSE}
+# Use all available cores
+results <- run_simulation_validation(
+  n_scenarios = 300,
+  n_replications = 1000,
+  parallel = TRUE,
+  n_cores = parallel::detectCores() - 1
+)
+```
+
+## Understanding Simulation Scenarios
+
+### Network Topologies
+
+Different network structures affect method performance:
+
+```{r eval=FALSE}
+# Dense network: most comparisons available
+dense_network <- generate_dense_topology(n_treatments = 5)
+
+# Sparse network: limited comparisons
+sparse_network <- generate_sparse_topology(n_treatments = 5)
+
+# Star network: all comparisons share a common treatment
+star_network <- generate_star_topology(n_treatments = 5)
+```
+
+### Inconsistency Patterns
+
+Methods are tested against different inconsistency patterns:
+
+```{r eval=FALSE}
+# No inconsistency: transitivity holds
+pattern_none <- "none"
+
+# Single loop: one closed loop is inconsistent
+pattern_single <- "single_loop"
+
+# Multiple loops: several loops with inconsistency
+pattern_multiple <- "multiple_loops"
+
+# Design-specific: inconsistency varies by study design
+pattern_design <- "design_specific"
+```
+
+### Inconsistency Magnitude
+
+The magnitude parameter controls the size of inconsistency:
+
+```{r eval=FALSE}
+# Magnitude 0: Consistent network (baseline)
+# Magnitude 0.1: Small inconsistency
+# Magnitude 0.3: Moderate inconsistency
+# Magnitude 0.5: Large inconsistency
+# Magnitude 0.8: Very large inconsistency
+```
+
+## Performance Metrics
+
+### Power
+
+Power is the proportion of true inconsistencies detected:
+
+$$Power = \frac{\text{True Positives}}{\text{True Positives} + \text{False Negatives}}$$
+
+**Target:** > 0.70 (vs DBT's ~0.45)
+
+```{r eval=FALSE}
+# View power by method
+print(results$method_performance[, c("method", "power")])
+```
+
+### Type I Error Rate
+
+Type I error is the false positive rate when no inconsistency exists:
+
+$$Type\ I\ Error = \frac{\text{False Positives}}{\text{True Negatives} + \text{False Positives}}$$
+
+**Target:** < 0.10 (vs DBT's ~0.12)
+
+```{r eval=FALSE}
+# View Type I error by method
+print(results$method_performance[, c("method", "type_I_error")])
+```
+
+### Localization Accuracy
+
+For methods that identify specific loops, localization accuracy measures:
+
+$$Localization = \frac{\text{Correctly Identified Loops}}{\text{All Flagged Loops}}$$
+
+**Target:** > 0.70
+
+```{r eval=FALSE}
+# View localization accuracy
+print(results$method_performance[, c("method", "localization_accuracy")])
+```
+
+## Custom Simulation Studies
+
+You can design custom simulation studies for specific research questions.
+
+### Example: Sparse Networks Only
+
+```{r eval=FALSE}
+# Create custom scenarios focusing on sparse networks
+custom_scenarios <- data.frame(
+  scenario_id = 1:6,
+  topology = rep("sparse", 6),
+  pattern = rep(c("none", "single_loop"), each = 3),
+  magnitude = rep(c(0, 0.1, 0.3), 2),
+  n_studies = sample(10:20, 6),
+  n_treatments = sample(3:5, 6),
+  baseline_risk = runif(6, 0.1, 0.3),
+  heterogeneity = runif(6, 0.01, 0.1)
+)
+
+# Run custom validation
+custom_results <- run_simulation_validation(
+  scenarios = custom_scenarios,
+  n_replications = 500,
+  methods = c("kl_divergence", "hybrid")
+)
+```
+
+### Example: Varying Inconsistency Magnitude
+
+```{r eval=FALSE}
+# Test across a range of inconsistency magnitudes
+magnitudes <- seq(0, 1, by = 0.1)
+
+power_by_magnitude <- sapply(magnitudes, function(mag) {
+  # Generate data with this magnitude
+  sim_data <- simulate_nma_data(
+    n_studies = 20,
+    n_treatments = 4,
+    topology = "loop",
+    pattern = "single_loop",
+    magnitude = mag,
+    baseline_risk = 0.2,
+    heterogeneity = 0.05
+  )
+
+  # Test method
+  result <- kl_inconsistency(sim_data)
+  return(result$flagged_loops > 0)
+})
+
+# Plot power curve
+plot(magnitudes, power_by_magnitude,
+     type = "b", pch = 19,
+     xlab = "Inconsistency Magnitude",
+     ylab = "Power",
+     main = "Power vs Inconsistency Magnitude")
+abline(h = 0.8, col = "red", lty = 2)
+```
+
+## Validation Results Files
+
+Results are saved to the output directory:
+
+```
+outputs/simulations/
+├── results_YYYYMMDD_HHMMSS.csv      # Aggregated results
+├── performance_YYYYMMDD_HHMMSS.csv   # Performance metrics
+├── scenarios_YYYYMMDD_HHMMSS.csv     # Scenario definitions
+└── validation_YYYYMMDD_HHMMSS.rds    # R object for loading
+```
+
+### Loading Saved Results
+
+```{r eval=FALSE}
+# Load saved validation results
+validation <- readRDS("outputs/simulations/validation_20240115_120000.rds")
+
+# Access results
+print(validation$method_performance)
+plot(validation, metric = "power")
+```
+
+## Mini Validation for Quick Checks
+
+For even faster testing during development:
+
+```{r eval=FALSE}
+# Run mini validation (single scenario)
+mini_results <- run_mini_validation()
+
+# Returns quick test of all methods on one dataset
+# Useful for verifying methods work correctly
+```
+
+## Best Practices
+
+### 1. Start Small
+
+Always start with quick or mini validation before running full studies:
+
+```{r eval=FALSE}
+# Development workflow
+run_mini_validation()           # 10 seconds
+run_quick_validation()          # 5-10 minutes
+run_simulation_validation(      # several hours
+  n_scenarios = 30,
+  n_replications = 100
+)
+```
+
+### 2. Use Parallel Processing
+
+Full validation requires parallel processing:
+
+```{r eval=FALSE}
+# Check available cores
+parallel::detectCores()
+
+# Use all but one core
+results <- run_simulation_validation(
+  n_scenarios = 300,
+  parallel = TRUE,
+  n_cores = parallel::detectCores() - 1
+)
+```
+
+### 3. Save Intermediate Results
+
+For long-running studies, enable intermediate saving:
+
+```{r eval=FALSE}
+results <- run_simulation_validation(
+  n_scenarios = 300,
+  save_intermediate = TRUE,
+  output_dir = "outputs/simulations"
+)
+```
+
+### 4. Set Random Seed
+
+Always set seed for reproducibility:
+
+```{r eval=FALSE}
+results <- run_simulation_validation(
+  n_scenarios = 300,
+  seed = 12345  # Reproducible results
+)
+```
+
+## Troubleshooting
+
+### Method Fails
+
+If a method fails during simulation:
+
+```{r eval=FALSE}
+# Check error messages
+results <- run_simulation_validation(
+  n_scenarios = 10,
+  progress = TRUE
+)
+
+# Examine failed runs
+failed <- results$detailed[is.na(results$detailed$detected), ]
+```
+
+### Convergence Issues
+
+Some methods may not converge on small networks:
+
+```{r eval=FALSE}
+# Increase sample sizes
+sim_data <- simulate_nma_data(
+  n_studies = 30,  # More studies
+  n_treatments = 4,
+  # ... other parameters
+)
+```
+
+### Memory Issues
+
+For large validation studies:
+
+```{r eval=FALSE}
+# Reduce scenarios or replications
+results <- run_simulation_validation(
+  n_scenarios = 50,      # Fewer scenarios
+  n_replications = 500,  # Fewer replications
+  parallel = FALSE       # Avoid parallel memory overhead
+)
+```
+
+## Current Validation Status
+
+**Important Notice:** These methods implement published approaches but have not yet been fully validated through comprehensive simulation studies. Performance characteristics below are based on theoretical properties and preliminary testing.
+
+Full validation study results will be published upon completion.
+
+## References
+
+1. Spineli LM (2024). KL divergence for inconsistency detection. *Research Synthesis Methods*.
+2. Jackson D, et al. (2014). Inconsistency in network meta-analysis. *Statistics in Medicine*.
+3. Donegan S, et al. (2019). Network meta-analysis for comparing treatments. *Applied Statistics*.
+
+## See Also
+
+- [Method Comparison](method_comparison.html) for method details
+- [Case Studies](case_studies.html) for real examples
+- [Getting Started](getting_started.html) for basic usage

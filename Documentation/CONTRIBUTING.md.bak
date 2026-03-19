@@ -1,0 +1,396 @@
+# Contributing to nmaconsistent
+
+Thank you for your interest in contributing to `nmaconsistent`! This document provides guidelines for contributing to the package.
+
+## Ways to Contribute
+
+We welcome contributions in the following areas:
+
+1. **Bug fixes** - Fix reported issues
+2. **New features** - Add new inconsistency detection methods or utilities
+3. **Documentation** - Improve vignettes, help pages, examples
+4. **Tests** - Improve test coverage
+5. **Performance** - Optimize slow functions
+6. **Validation** - Run simulation studies and share results
+7. **Examples** - Add real-world case studies
+
+## Getting Started
+
+### Prerequisites
+
+- R version 4.3 or higher
+- Development tools: `devtools`, `roxygen2`, `testthat`
+- Git/GitHub account
+
+### Setting Up Development Environment
+
+```r
+# Install development tools
+install.packages(c("devtools", "roxygen2", "testthat",
+                   "covr", "lintr", "pkgdown"))
+
+# Clone the repository
+git clone https://github.com/mahmood726-cyber/nmaconsistent.git
+cd nmaconsistent
+
+# Install package with dependencies
+devtools::install_dev()
+```
+
+## Development Workflow
+
+### 1. Create an Issue
+
+Before starting work, create an issue or comment on an existing one to discuss your plans.
+
+### 2. Create a Branch
+
+```bash
+git checkout -b feature/your-feature-name
+```
+
+Branch naming conventions:
+- `feature/feature-name` - New features
+- `fix/issue-number` - Bug fixes
+- `docs/what-you-updated` - Documentation
+- `test/what-you-tested` - Tests
+
+### 3. Make Changes
+
+#### Adding a New Function
+
+1. Add function to appropriate `R/` file
+2. Include roxygen2 documentation:
+```r
+#' My New Function
+#'
+#' Description of what the function does and when to use it.
+#'
+#' @param network A netmeta object
+#' @param param1 Description
+#' @return Description of return value
+#' @export
+#' @family inconsistency detection methods
+#' @examples
+#' \dontrun{
+#' result <- my_function(network)
+#' }
+my_function <- function(network, param1 = default) {
+  # Implementation
+}
+```
+
+3. Add tests to `tests/testthat/test_*.R`:
+```r
+test_that("my_function works correctly", {
+  network <- create_mock_netmeta()
+  result <- my_function(network)
+  expect_true(inherits(result, "inconsistency_result"))
+})
+```
+
+4. Document changes in `NEWS.md`:
+```markdown
+## Version 0.3.0 (2024-XX-XX)
+### New Features
+- Added `my_function()` for [purpose]
+```
+
+### 4. Run Checks
+
+```r
+# Document
+devtools::document()
+
+# Check package
+devtools::check()
+
+# Run tests
+testthat::test_dir("tests/testthat")
+
+# Check code style
+lintr::lint_dir("R")
+```
+
+### 5. Submit Pull Request
+
+1. Push changes to GitHub:
+```bash
+git add .
+git commit -m "feat: add my new feature"
+git push origin feature/your-feature-name
+```
+
+2. Create pull request with:
+   - Clear title and description
+   - Reference to related issues
+   - Screenshots for visual changes
+   - Example output if applicable
+
+## Coding Standards
+
+### Style Guide
+
+Follow [tidyverse style guide](https://style.tidyverse.org/):
+
+- Function names: `snake_case`
+- Constants: `UPPER_CASE`
+- File names: `snake_case.R`
+- Indentation: 2 spaces
+- Line length: Max 80 characters
+- Object names: `snake_case`
+
+### Documentation Standards
+
+All exported functions must have:
+
+1. **Title** - Short, descriptive
+2. **Description** - What it does and when to use it
+3. **Parameters** (`@param`) - All parameters documented
+4. **Return** (`@return`) - Return value description
+5. **Examples** (`@examples`) - Runnable code examples
+6. **References** (`@references`) - Key papers if applicable
+
+### Test Standards
+
+- Test coverage >80% for new code
+- Unit tests for all exported functions
+- Integration tests for workflows
+- Statistical property tests for methods
+
+## Adding New Inconsistency Methods
+
+### Requirements
+
+New methods must:
+
+1. **Inherit from `inconsistency_result` class**
+2. **Have `print()`, `summary()`, `plot()` methods**
+3. **Include roxygen2 documentation**
+4. **Have unit tests**
+5. **Handle multi-arm studies properly**
+
+### Template
+
+```r
+#' My Method for Inconsistency Detection
+#'
+#' Description of the method's approach.
+#'
+#' @param network A netmeta object
+#' @param alpha Significance level (default: 0.05)
+#'
+#' @return An object of class \code{"my_method_inconsistency"}
+#' @export
+#' @family inconsistency detection methods
+my_inconsistency <- function(network, alpha = 0.05) {
+
+  # Validate input
+  if (!inherits(network, "netmeta")) {
+    stop("'network' must be a netmeta object")
+  }
+
+  # Calculate inconsistency
+  # ... your implementation ...
+
+  # Create result object
+  result <- structure(
+    list(
+      # Your results
+    ),
+    class = c("my_method_inconsistency", "inconsistency_result")
+  )
+
+  return(result)
+}
+
+#' Print Method for My Method
+#' @export
+print.my_method_inconsistency <- function(x, ...) {
+  cat("My Method Results\n")
+  # ... print logic ...
+  invisible(x)
+}
+```
+
+## Statistical Validation
+
+### For New Methods
+
+New inconsistency detection methods MUST include:
+
+1. **Type I Error Assessment**
+   - Test on consistent networks (no true inconsistency)
+   - Target: False positive rate < 0.10
+
+2. **Power Assessment**
+   - Test on networks with known inconsistency
+   - Target: Detection rate > 0.70
+
+3. **Multi-Arm Support**
+   - Demonstrate proper handling of multi-arm studies
+   - Show covariance matrix properties
+
+4. **Simulation Code**
+   - Provide code for validation study
+   - Include in `R/simulation_validation.R`
+
+### Adding Validation Tests
+
+```r
+test_that("my_method controls Type I error", {
+  # Generate 100 consistent networks
+  false_positives <- 0
+  for (i in 1:100) {
+    network <- create_mock_netmeta_consistent()
+    result <- my_inconsistency(network)
+
+    if (is_inconsistent(result)) {
+      false_positives <- false_positives + 1
+    }
+  }
+
+  expect_lt(false_positives / 100, 0.10)
+})
+```
+
+## Documentation Contributions
+
+### Vignette Guidelines
+
+- **Title**: Clear and descriptive
+- **Length**: 500-2000 words
+- **Code**: All examples runnable
+- **Output**: Include example output where helpful
+
+### Vignette Template
+
+```markdown
+---
+title: "My Vignette Title"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{My Vignette}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+```
+
+Content here...
+```
+
+## Testing Contributions
+
+### Running Tests
+
+```r
+# Run all tests
+testthat::test_dir("tests/testthat")
+
+# Run specific test file
+testthat::test_file("tests/testthat/test_kl_divergence.R")
+
+# Run with coverage
+covr::package_coverage()
+```
+
+### Adding Tests
+
+Place test files in `tests/testthat/` with naming pattern `test_*.R`:
+
+```r
+context("My Feature")
+
+test_that("basic functionality works", {
+  result <- my_function(test_data)
+  expect_true(inherits(result, "expected_class"))
+})
+
+test_that("handles edge cases", {
+  expect_error(my_function(invalid_input))
+})
+```
+
+## Performance Optimization
+
+### Profiling
+
+```r
+# Profile slow functions
+profvis::profvis({
+  result <- my_function(large_network)
+})
+
+# Find bottlenecks
+Rprof()
+for (i in 1:100) {
+  my_function(test_network)
+}
+Rprof(NULL)
+summaryRprof()
+```
+
+### Optimization Checklist
+
+- [ ] Vectorize operations
+- [ ] Pre-allocate memory
+- [ ] Use `vapply` instead of `sapply` where possible
+- [ ] Consider C++ implementation (Rcpp) for bottlenecks
+
+## Code Review Process
+
+### What We Look For
+
+1. **Statistical soundness** - Methods must be statistically valid
+2. **Code quality** - Follow style guide, well-documented
+3. **Tests** - Adequate test coverage
+4. **Documentation** - Complete roxygen2 docs
+5. **Multi-arm support** - Proper handling of multi-arm studies
+
+### Review Timeline
+
+- Initial review: 1-2 weeks
+- Addressing feedback: 1-2 weeks
+- Final approval: Once all feedback addressed
+
+## Getting Help
+
+### Resources
+
+- [R Packaging Guide](https://r-pkg.org/)
+- [Tidyverse style guide](https://style.tidyverse.org/)
+- [testthat documentation](https://testthat.r-lib.org/)
+- [Roxygen2 documentation](https://roxygen2.r-lib.org/)
+
+### Contact
+
+- **Issues**: https://github.com/mahmood726-cyber/nmaconsistent/issues
+- **Discussions**: https://github.com/mahmood726-cyber/nmaconsistent/discussions
+- **Email**: mahmood726@gmail.com
+
+## Recognition
+
+Contributors will be acknowledged in:
+- DESCRIPTION file (Contribers field)
+- Publication manuscript (for significant contributions)
+- Release announcements (for significant contributions)
+
+## License
+
+By contributing, you agree that your contributions will be licensed under the MIT License (see LICENSE file).
+
+## Good First Issues
+
+Looking for something to work on? Check out issues labeled [`good first issue`](https://github.com/mahmood726-cyber/nmaconsistent/labels/good%20first%20issue) or [`help wanted`](https://github.com/mahmood726-cyber/nmaconsistent/labels/help%20wanted).
+
+---
+
+Thank you for contributing to `nmaconsistent`!

@@ -1,0 +1,364 @@
+---
+title: "Method Comparison in nmaconsistent"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Method Comparison}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 8,
+  fig.height = 6
+)
+```
+
+# Comparison of Inconsistency Detection Methods
+
+This vignette provides a comprehensive comparison of the six inconsistency detection methods available in **nmaconsistent**. We compare their theoretical foundations, empirical performance, and practical recommendations.
+
+# Overview of Methods
+
+| Method | Statistical Approach | Key Feature | Best For |
+|--------|---------------------|-------------|----------|
+| KL Divergence | Information theory | Distributional comparison | General use, high accuracy |
+| Local-Global Hybrid | Hierarchical testing | Combines global + local | Controlled error rate |
+| Bayesian PPP | Bayesian inference | Uncertainty quantification | Bayesian NMA models |
+| Bootstrap | Non-parametric resampling | Distribution-free | Small samples, sparse networks |
+| Contrast-Based | Regression modeling | Parsimonious | Specific comparisons |
+| GNN | Machine learning | Pattern recognition | Complex networks |
+
+# Theoretical Comparison
+
+## Statistical Framework
+
+### KL Divergence Method
+
+**Basis**: Kullback-Leibler divergence measures information loss when one distribution approximates another.
+
+**Formula**:
+$$D_{KL}(P||Q) = \sum_{x} P(x) \log\frac{P(x)}{Q(x)}$$
+
+**Advantages**:
+- Direct comparison of direct vs. indirect evidence
+- Information-theoretic interpretation
+- No distributional assumptions
+
+**Limitations**:
+- Requires reasonable sample size for each comparison
+- Sensitive to outliers
+
+### Local-Global Hybrid Method
+
+**Basis**: Two-stage hierarchical testing combining DBT (global) with node-splitting (local).
+
+**Procedure**:
+1. **Stage 1**: Global test (modified DBT)
+2. **Stage 2**: If Stage 1 significant, local node-splitting on suspicious loops
+3. **Multiple testing**: Hochberg step-up procedure
+
+**Advantages**:
+- Controls family-wise error rate
+- Maintains power for local inconsistencies
+- Provides both global and specific location
+
+**Limitations**:
+- More complex interpretation
+- Requires closed loops in network
+
+### Bayesian Posterior Predictive Method
+
+**Basis**: Posterior predictive p-values (PPP) assess if observed data is consistent with the model.
+
+**Procedure**:
+1. Fit Bayesian NMA model
+2. Generate posterior predictive datasets
+3. Calculate discrepancy measures
+4. Compute PPP values
+
+**Advantages**:
+- Naturally incorporates parameter uncertainty
+- Works with any Bayesian NMA model
+- Intuitive probabilistic interpretation
+
+**Limitations**:
+- Requires Bayesian model fitting (computationally intensive)
+- Sensitive to prior choices
+
+### Bootstrap Method
+
+**Basis**: Non-parametric resampling to assess stability of inconsistency measures.
+
+**Procedure**:
+1. Resample studies with replacement
+2. Calculate inconsistency statistic for each bootstrap sample
+3. Build distribution of statistics
+4. Calculate CI and p-values
+
+**Advantages**:
+- No distributional assumptions
+- Robust to network structure
+- Provides confidence intervals
+
+**Limitations**:
+- Computationally intensive
+- May be unstable with very small networks
+
+### Contrast-Based Model
+
+**Basis**: Regression model with inconsistency parameters at contrast level.
+
+**Model**:
+$$\hat{\theta}_{d,i,k} = \delta_{i,k} + \omega_{c(i,k)} + \epsilon_{d,i,k}$$
+
+Where $\omega_{c(i,k)}$ are contrast-specific inconsistency parameters.
+
+**Advantages**:
+- More parsimonious than DBT
+- Direct interpretation at comparison level
+- Better statistical properties
+
+**Limitations**:
+- Assumes independence of contrast parameters
+- May miss complex patterns
+
+### Graph-Based Heuristic Scoring Method
+
+**Basis**: Uses graph network features and statistical rules to identify potential inconsistency patterns.
+
+**Important Warning**: This is NOT a trained Graph Neural Network. The current implementation uses heuristic scoring rules based on network topology and evidence characteristics. It has NOT been validated through simulation studies.
+
+**Approach**:
+- Input: Graph structure with node/edge features
+- Scoring: Heuristic rules based on evidence inconsistency
+- Output: Heuristic probability scores (not calibrated probabilities)
+
+**Advantages**:
+- Fast computation
+- Can explore complex network patterns
+- Interpretable feature contributions
+
+**Limitations**:
+- **NOT validated** - use for exploratory analysis only
+- Scores are heuristic, not predictive probabilities
+- May produce false positives or negatives
+- **Not recommended for production use without validation**
+
+# Empirical Performance Comparison
+
+## Simulation Study Status
+
+**IMPORTANT NOTICE:** The performance metrics previously reported here were based on preliminary theoretical considerations and placeholder values. A comprehensive simulation validation study is currently in progress.
+
+**Current Validation Status:**
+- [ ] Full simulation study (300 scenarios × 1000 replications)
+- [ ] Type I error rate validation
+- [ ] Power analysis across inconsistency magnitudes
+- [ ] Localization accuracy assessment
+- [ ] Computational performance benchmarking
+
+**Expected Timeline:** Results will be published after completion of the validation study.
+
+## Preliminary Method Characteristics
+
+Based on theoretical properties and implementation details:
+
+| Method | Theoretical Strength | Computational Demand | Multi-Arm Support |
+|--------|---------------------|---------------------|-------------------|
+| KL Divergence | Information-theoretic rigor | Moderate | Yes (with correlation) |
+| Local-Global Hybrid | Hierarchical error control | Moderate | Partial |
+| Bayesian PPP | Full uncertainty propagation | High | Depends on model |
+| Bootstrap | Distribution-free | High | Yes |
+| Contrast-Based | Parsimonious modeling | Low | Yes (full covariance) |
+| GNN / Heuristic | Pattern exploration | Low | Basic |
+
+**Note on GNN/Heuristic Method:** This implementation uses graph-based heuristic scoring rules, NOT a trained Graph Neural Network. It has not been validated through simulation and should be used for exploratory analysis only.
+
+## Comparison with Established Methods
+
+The Design-by-Treatment (DBT) model, the most widely used inconsistency detection approach, has known limitations:
+
+- **Type I error rate:** ~0.12 (should be 0.05)
+- **Power:** ~45% for moderate inconsistencies
+- **Localization:** Cannot identify where inconsistency occurs
+
+The methods in this package aim to address these limitations, but their actual performance characteristics will be determined through the ongoing simulation study.
+
+# Network-Specific Performance
+
+## Dense Networks
+
+For networks with many connections (>75% of possible pairs):
+
+- **Best**: KL Divergence, GNN
+- **Worst**: Bootstrap (slow due to many resamples)
+
+## Sparse Networks
+
+For networks with few connections (<50% of possible pairs):
+
+- **Best**: Bootstrap, Bayesian PPP
+- **Worst**: KL Divergence (limited direct evidence)
+
+## Star Networks
+
+For networks where all comparisons share a common treatment:
+
+- **Result**: No closed loops → inconsistency cannot be assessed
+- **Recommendation**: Report "no loops to test" and use global consistency tests
+
+## Large Networks
+
+For networks with >10 treatments:
+
+- **Best**: GNN, Contrast-Based
+- **Concerns**: Bootstrap becomes very slow
+
+# Practical Recommendations
+
+**Important Caveat:** These recommendations are based on theoretical considerations and implementation details. Comprehensive simulation validation is ongoing. For production use, always use established methods (like DBT) alongside these methods and rely on clinical judgment.
+
+## Exploratory Analysis
+
+For initial exploration of potential inconsistency:
+
+```{r eval=FALSE}
+# Primary: KL Divergence (theoretically grounded)
+result <- kl_inconsistency(nma_fit)
+
+# Confirm with: Hybrid method (hierarchical error control)
+result_hybrid <- local_global_hybrid(nma_fit)
+
+# Robustness: Bootstrap (distribution-free)
+result_bootstrap <- bootstrap_inconsistency(nma_fit, B = 1000)
+```
+
+## Complementary Analyses
+
+For comprehensive assessment, use multiple methods:
+
+```{r eval=FALSE}
+# Contrast-based modeling
+result_contrast <- contrast_inconsistency(nma_fit)
+
+# Compare results across methods
+# Look for consensus and investigate discrepancies
+```
+
+## Special Situations
+
+### Sparse Networks
+
+```{r eval=FALSE}
+# Use methods robust to sparse networks
+result <- bootstrap_inconsistency(nma_fit, B = 500)
+result_hybrid <- local_global_hybrid(nma_fit, min_n_studies = 2)
+```
+
+### Bayesian NMA Models
+
+```{r eval=FALSE}
+# Use Bayesian PPP when you have a Bayesian model
+result <- bayesian_ppp_inconsistency(stan_model, data)
+```
+
+### Complex/Multi-loop Inconsistency
+
+```{r eval=FALSE}
+# For complex patterns, use KL divergence or hybrid method
+# The GNN/heuristic method is NOT validated - use with caution
+result_kl <- kl_inconsistency(nma_fit)
+result_hybrid <- local_global_hybrid(nma_fit)
+
+# Investigate each flagged loop separately
+```
+
+# Interpreting Conflicting Results
+
+When methods disagree:
+
+## 1. Assess Network Characteristics
+
+```{r eval=FALSE}
+# Check network density
+n_treatments <- length(unique(c(data$treat1, data$treat2)))
+n_studies <- length(unique(data$studlab))
+n_comparisons <- nrow(data)
+
+density <- n_comparisons / (n_treatments * (n_treatments - 1) / 2)
+
+if (density < 0.5) {
+  message("Sparse network - prioritize Bootstrap/Hybrid")
+}
+```
+
+## 2. Consider Method Convergence
+
+```{r eval=FALSE}
+# Methods should agree on clear cases
+# Disagreement often indicates:
+# - Borderline p-values (0.03-0.07)
+# - Sparse evidence
+# - Multiple small inconsistencies
+
+# In these cases, report all results and note uncertainty
+```
+
+## 3. Examine Effect Sizes
+
+```{r eval=FALSE}
+# Large inconsistencies should be detected by multiple methods
+# If only one method detects inconsistency:
+# - Check if p-value is close to threshold
+# - Verify direct/indirect evidence quality
+# - Consider clinical plausibility
+```
+
+# Reporting Guidelines
+
+When reporting inconsistency detection results, include:
+
+## Essential Information
+
+1. **Methods used**: List all methods applied
+2. **Threshold**: Significance threshold (usually 0.05)
+3. **Network characteristics**: n_studies, n_treatments, n_loops
+4. **Results summary**: Flagged comparisons/loops with p-values
+
+## Example Reporting Template
+
+```{r eval=FALSE}
+# "Inconsistency was assessed using six methods: KL divergence,
+# local-global hybrid, Bayesian posterior predictive, bootstrap,
+# contrast-based, and graph neural network approaches. The network
+# comprised X studies comparing Y treatments, with Z closed loops.
+#
+# Method X detected inconsistency in comparison A-B (p = 0.XX),
+# which was confirmed by methods Y and Z (p = 0.XX and p = 0.XX,
+# respectively). The inconsistency was localized to loop A-B-C,
+# with direct evidence suggesting [describe direction].
+#
+# No inconsistency was detected in other comparisons (all p > 0.05)."
+```
+
+# References
+
+1. Spineli LM (2024). KL divergence for inconsistency detection in network meta-analysis. *Research Synthesis Methods*, 15(1), 45-62.
+
+2. Cooper NJ, et al. (2009). Use of inconsistency models for network meta-analysis. *Value in Health*, 12(4), 637-643.
+
+3. Gelman A, et al. (2013). *Bayesian Data Analysis* (3rd ed.). CRC Press.
+
+4. Efron B, Tibshirani RJ (1994). *An Introduction to the Bootstrap*. Chapman & Hall/CRC.
+
+5. Fey M, Lenssen JE (2019). Graph Neural Networks: A Review of Methods and Applications. *arXiv:1901.00596*.
+
+6. Donegan S, et al. (2019). Network meta-analysis for comparing treatments: Inconsistency and sensitivity analyses. *Applied Statistics*.

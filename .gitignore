@@ -1,0 +1,25 @@
+# R package build artifacts
+*.tar.gz
+*.Rcheck/
+*.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# pkgdown
+docs/
+
+# Coverage
+covr/
+
+# Outputs
+outputs/

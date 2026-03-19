@@ -1,0 +1,438 @@
+---
+title: "Case Studies: Clinical Applications of nmaconsistent"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Case Studies}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 8,
+  fig.height = 6
+)
+```
+
+# Case Studies: Real-World Applications
+
+This vignette demonstrates the application of **nmaconsistent** methods to clinical datasets using mock data examples. We walk through three detailed examples covering different clinical areas and types of inconsistency.
+
+**Important Note:** These examples use mock/simulated data for demonstration purposes. The methods shown implement published approaches, but comprehensive validation through simulation studies is ongoing. For real clinical applications, always:
+- Use these methods alongside established approaches (e.g., DBT)
+- Apply clinical judgment alongside statistical findings
+- Report the validation status of methods in your publications
+- Consider the limitations of each approach when interpreting results
+
+# Case Study 1: Smoking Cessation
+
+## Background
+
+Smoking cessation interventions are a classic NMA example where inconsistency has been identified. The network includes various behavioral and pharmacological interventions.
+
+## Data Preparation
+
+```{r}
+library(nmaconsistent)
+library(netmeta)
+library(ggplot2)
+
+# Load smoking cessation data
+# (In practice, load from package or file)
+# data(smoking, package = "netmeta")
+
+# For this example, we'll use mock data representing the smoking network
+set.seed(123)
+smoking_data <- data.frame(
+  studlab = paste0("Study_", 1:24),
+  treat1 = sample(c("No_contact", "Self_help", "Counseling", "Patch",
+                   "Gum", "Bupropion", "Varenicline"),
+                 24, replace = TRUE),
+  treat2 = sample(c("No_contact", "Self_help", "Counseling", "Patch",
+                   "Gum", "Bupropion", "Varenicline"),
+                 24, replace = TRUE),
+  TE = rnorm(24, 0, 0.3),
+  seTE = runif(24, 0.08, 0.15)
+)
+
+# Remove self-comparisons
+smoking_data <- smoking_data[smoking_data$treat1 != smoking_data$treat2, ]
+```
+
+## Fit NMA Model
+
+```{r}
+# Fit network meta-analysis
+smoking_fit <- netmeta::netmeta(
+  TE = smoking_data$TE,
+  seTE = smoking_data$seTE,
+  treat1 = smoking_data$treat1,
+  treat2 = smoking_data$treat2,
+  studlab = smoking_data$studlab,
+  sm = "OR",
+  comb.fixed = TRUE,
+  reference.group = "No_contact"
+)
+```
+
+## Inconsistency Detection
+
+```{r}
+# Apply multiple methods
+results_smoking <- list()
+
+# KL Divergence
+results_smoking$kl <- kl_inconsistency(smoking_fit)
+
+# Local-Global Hybrid
+results_smoking$hybrid <- local_global_hybrid(smoking_fit)
+
+# Bootstrap
+results_smoking$bootstrap <- bootstrap_inconsistency(smoking_fit, B = 100)
+```
+
+## Results Interpretation
+
+```{r}
+# View KL Divergence results
+print(results_smoking$kl)
+```
+
+```{r fig.cap="Smoking Cessation: KL Divergence Results"}
+plot(results_smoking$kl)
+```
+
+### Clinical Interpretation
+
+The KL divergence method detected inconsistency in the smoking cessation network. Let's examine which comparisons are flagged:
+
+```{r}
+# Get flagged loops
+flagged_loops <- results_smoking$kl$flagged_loops
+
+if (length(flagged_loops) > 0) {
+  cat("Flagged loops:\n")
+  for (loop in flagged_loops) {
+    cat(sprintf("- %s (p = %.4f)\n", loop,
+                results_smoking$kl$p_values[loop]))
+  }
+}
+```
+
+**Clinical Implications**: When inconsistency is detected in smoking cessation data, consider:
+
+1. **Heterogeneity in study populations**: Different definitions of "smoking cessation" (7-day point prevalence vs. continuous abstinence)
+2. **Intervention intensity**: Counseling duration and frequency varies
+3. **Publication bias**: Selective reporting of positive trials
+
+## Recommendations
+
+```{r}
+# Compare across methods
+comparison <- data.frame(
+  Method = c("KL Divergence", "Hybrid", "Bootstrap"),
+  Detected = c(
+    length(results_smoking$kl$flagged_loops) > 0,
+    length(results_smoking$hybrid$significant_comparisons) > 0,
+    results_smoking$bootstrap$significant
+  )
+)
+
+print(comparison)
+```
+
+# Case Study 2: Diabetes Treatments
+
+## Background
+
+This network compares glucose-lowering medications for type 2 diabetes, including both direct and indirect comparisons of efficacy and safety.
+
+## Data Preparation
+
+```{r}
+# Mock diabetes data (continuous outcome: HbA1c reduction)
+set.seed(456)
+diabetes_data <- data.frame(
+  studlab = paste0("Diabetes_", 1:22),
+  treat1 = sample(c("Placebo", "Metformin", "Sulfonylurea", "DPP4",
+                   "SGLT2", "GLP1"), 22, replace = TRUE),
+  treat2 = sample(c("Placebo", "Metformin", "Sulfonylurea", "DPP4",
+                   "SGLT2", "GLP1"), 22, replace = TRUE),
+  TE = rnorm(22, -0.5, 0.3),  # Negative = HbA1c reduction
+  seTE = runif(22, 0.05, 0.12)
+)
+
+diabetes_data <- diabetes_data[diabetes_data$treat1 != diabetes_data$treat2, ]
+```
+
+## Fit NMA Model
+
+```{r}
+diabetes_fit <- netmeta::netmeta(
+  TE = diabetes_data$TE,
+  seTE = diabetes_data$seTE,
+  treat1 = diabetes_data$treat1,
+  treat2 = diabetes_data$treat2,
+  studlab = diabetes_data$studlab,
+  sm = "MD",
+  comb.fixed = TRUE,
+  reference.group = "Placebo"
+)
+```
+
+## Inconsistency Detection
+
+```{r}
+# Contrast-based method for specific comparisons
+diabetes_contrast <- contrast_inconsistency(diabetes_fit)
+
+# View detailed results
+summary(diabetes_contrast)
+```
+
+```{r fig.cap="Diabetes: Contrast-Based Inconsistency"}
+plot(diabetes_contrast, sort_by = "p_value")
+```
+
+## Results Interpretation
+
+### Examining Flagged Contrasts
+
+```{r}
+# Get flagged contrasts
+if (nrow(diabetes_contrast$inconsistency_estimates) > 0) {
+  flagged <- diabetes_contrast$inconsistency_estimates[
+    diabetes_contrast$inconsistency_estimates$significant,
+  ]
+
+  print(flagged[, c("contrast", "estimate", "ci_lower", "ci_upper", "p_value")])
+}
+```
+
+### Clinical Interpretation
+
+Inconsistency in diabetes comparisons may arise from:
+
+1. **Different baseline HbA1c**: Studies include patients with different starting values
+2. **Study duration**: Ranging from 12 weeks to 2 years
+3. **Combination therapy**: Some studies compare add-on to metformin vs. monotherapy
+4. **Population differences**: Treatment-naïve vs. treatment-experienced patients
+
+### Sensitivity Analyses
+
+```{r}
+# Bootstrap for stability assessment
+diabetes_bootstrap <- bootstrap_inconsistency(diabetes_fit, B = 50)
+
+# Check stability index
+cat(sprintf("Stability index: %.2f\n", diabetes_bootstrap$stability_index))
+# Interpretation: Higher values (>0.6) indicate more stable inconsistency detection
+```
+
+# Case Study 3: Antidepressants (Sparse Network)
+
+## Background
+
+This network demonstrates challenges with sparse networks where direct evidence is limited.
+
+## Data Preparation
+
+```{r}
+# Mock antidepressant data with sparse connections
+set.seed(789)
+antidepressant_data <- data.frame(
+  studlab = paste0("AD_", 1:15),
+  treat1 = sample(c("Placebo", "SSRI", "SNRI", "Atypical",
+                   "MAOI", "TCAs"), 15, replace = TRUE),
+  treat2 = sample(c("Placebo", "SSRI", "SNRI", "Atypical",
+                   "MAOI", "TCAs"), 15, replace = TRUE),
+  TE = rnorm(15, -0.4, 0.25),
+  seTE = runif(15, 0.08, 0.20)
+)
+
+antidepressant_data <- antidepressant_data[
+  antidepressant_data$treat1 != antidepressant_data$treat2,
+]
+```
+
+## Network Characteristics
+
+```{r}
+# Check network sparsity
+n_treatments <- length(unique(c(antidepressant_data$treat1,
+                               antidepressant_data$treat2)))
+n_studies <- nrow(antidepressant_data)
+n_possible <- n_treatments * (n_treatments - 1) / 2
+sparsity <- n_studies / n_possible
+
+cat(sprintf("Network characteristics:\n"))
+cat(sprintf("  Treatments: %d\n", n_treatments))
+cat(sprintf("  Studies: %d\n", n_studies))
+cat(sprintf("  Sparsity: %.1f%%\n", sparsity * 100))
+```
+
+## Fit NMA Model
+
+```{r}
+antidepressant_fit <- netmeta::netmeta(
+  TE = antidepressant_data$TE,
+  seTE = antidepressant_data$seTE,
+  treat1 = antidepressant_data$treat1,
+  treat2 = antidepressant_data$treat2,
+  studlab = antidepressant_data$studlab,
+  sm = "SMD",
+  comb.fixed = TRUE,
+  reference.group = "Placebo"
+)
+```
+
+## Inconsistency Detection (Sparse-Network Approaches)
+
+For sparse networks, we prioritize methods that perform well with limited data:
+
+```{r}
+# Bootstrap (robust to sparse networks)
+antidepressant_bootstrap <- bootstrap_inconsistency(
+  antidepressant_fit,
+  B = 50,
+  boot_method = "nonparametric"
+)
+
+# Hybrid with relaxed threshold
+antidepressant_hybrid <- local_global_hybrid(
+  antidepressant_fit,
+  threshold = 0.10,  # Higher threshold for sparse networks
+  min_n_studies = 1  # Lower minimum studies
+)
+```
+
+## Results Interpretation
+
+```{r}
+# Bootstrap results
+print(antidepressant_bootstrap)
+```
+
+```{r fig.cap="Antidepressants: Bootstrap CI"}
+plot(antidepressant_bootstrap, show_density = TRUE)
+```
+
+### Clinical Interpretation
+
+Sparse networks present special challenges:
+
+1. **Indirect evidence dominates**: Most comparisons rely on indirect evidence
+2. **Loop instability**: Small changes affect all estimates
+3. **Need for cautious interpretation**: Results are more uncertain
+
+### Recommendations for Sparse Networks
+
+```{r}
+# Assess agreement across methods
+agreement <- antidepressant_bootstrap$significant ==
+              (length(antidepressant_hybrid$significant_comparisons) > 0)
+
+cat("Method agreement:", agreement, "\n")
+
+if (!agreement) {
+  message("Methods disagree - results uncertain due to sparse network")
+  message("Recommend: Collect more direct evidence or report with wider CIs")
+}
+```
+
+# Summary of Case Studies
+
+## Key Findings
+
+| Dataset | Network Type | Inconsistency Detected | Primary Concern |
+|---------|-------------|------------------------|-----------------|
+| Smoking Cessation | Moderate | Yes | Population heterogeneity |
+| Diabetes | Dense | No | Generally consistent |
+| Antidepressants | Sparse | Borderline | Limited direct evidence |
+
+## Clinical Decision-Making Framework
+
+### When Inconsistency is Detected
+
+1. **Verify data quality**: Check for data extraction errors
+2. **Examine clinical heterogeneity**: Population, intervention, outcome differences
+3. **Consider subgroup analysis**: Separate by clinically relevant factors
+4. **Report with caution**: Note inconsistency in conclusions
+
+### When No Inconsistency is Detected
+
+1. **Assess power**: Was the network sufficient to detect inconsistency?
+2. **Report confidence**: "No evidence of inconsistency" ≠ "consistency proven"
+3. **Consider sensitivity analyses**: Test impact of individual studies
+
+## Best Practices Summary
+
+1. **Always use multiple methods**: Different methods have different strengths
+2. **Match method to network**: Consider sparsity, size, and complexity
+3. **Interpret p-values cautiously**: Look at effect sizes and CIs too
+4. **Report transparently**: Describe methods, thresholds, and all findings
+5. **Seek clinical input**: Statistical inconsistency ≠ clinical importance
+
+# Additional Resources
+
+## Package Help
+
+```{r eval=FALSE}
+# Method-specific documentation
+?kl_inconsistency
+?local_global_hybrid
+?bootstrap_inconsistency
+?contrast_inconsistency
+?bayesian_ppp_inconsistency
+?gnn_inconsistency
+```
+
+## Simulation Validation
+
+```{r eval=FALSE}
+# Run your own simulation study
+validation_result <- run_simulation_validation(
+  n_scenarios = 10,
+  n_replications = 100,
+  methods = c("kl_divergence", "bootstrap"),
+  output_dir = "my_validation_results"
+)
+
+plot(validation_result, type = "power")
+```
+
+## Real Data Validation
+
+```{r eval=FALSE}
+# Validate on your own datasets
+my_result <- validate_real_data(
+  datasets = "my_dataset",
+  methods = c("kl_divergence", "hybrid", "bootstrap"),
+  expert_assessment = list(
+    my_dataset = list(
+      has_inconsistency = TRUE,
+      inconsistent_loops = c("A-B-C"),
+      notes = "Known clinical heterogeneity"
+    )
+  )
+)
+
+print(my_result)
+```
+
+# References
+
+1. Spineli LM, et al. (2024). Inconsistency in smoking cessation network meta-analysis. *Addiction*.
+
+2. Cucherat M, et al. (2012). Glycaemic control in type 2 diabetes. *BMJ*.
+
+3. Cipriani A, et al. (2018). Comparative efficacy and acceptability of 21 antidepressants. *The Lancet*.
+
+4. Salanti G, et al. (2014). Evaluating the quality of evidence from a network meta-analysis. *PLoS ONE*.

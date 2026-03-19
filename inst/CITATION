@@ -1,0 +1,49 @@
+citHeader("To cite package 'nmaconsistent' in publications use:")
+
+bibentry(
+  bibtype = "Manual",
+  title = "nmaconsistent: Advanced Inconsistency Detection Methods for Network Meta-Analysis",
+  author = c(
+    person("Mahmood", "Ahmad")
+  ),
+  year = "2024",
+  note = "R package version 0.2.0",
+  url = "https://github.com/mahmood726-cyber/nmaconsistent",
+  textVersion = paste(
+    "Ahmad M (2024). nmaconsistent: Advanced Inconsistency Detection",
+    "Methods for Network Meta-Analysis. R package version 0.2.0.",
+    "https://github.com/mahmood726-cyber/nmaconsistent"
+  )
+)
+
+bibentry(
+  bibtype = "Article",
+  title = "Ensemble Network Meta-Analysis (E-NMA): A Multi-Method Consensus Framework for Inconsistency-Robust Evidence Synthesis",
+  author = c(
+    person("Mahmood", "Ahmad"),
+    person("Laiba", "Khan")
+  ),
+  year = "2024",
+  journal = "Manuscript in preparation",
+  textVersion = paste(
+    "Ahmad M, Khan L (2024). Ensemble Network Meta-Analysis (E-NMA):",
+    "A Multi-Method Consensus Framework for Inconsistency-Robust Evidence Synthesis.",
+    "Manuscript in preparation."
+  )
+)
+
+bibentry(
+  bibtype = "Article",
+  title = "The Spectral Network Meta-Analysis (S-NMA): Detecting Inconsistency via Graph Laplacian Eigen-Decomposition",
+  author = c(
+    person("Mahmood", "Ahmad"),
+    person("Laiba", "Khan")
+  ),
+  year = "2024",
+  journal = "Manuscript in preparation",
+  textVersion = paste(
+    "Ahmad M, Khan L (2024). The Spectral Network Meta-Analysis (S-NMA):",
+    "Detecting Inconsistency via Graph Laplacian Eigen-Decomposition.",
+    "Manuscript in preparation."
+  )
+)

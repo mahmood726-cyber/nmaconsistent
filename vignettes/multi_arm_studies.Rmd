@@ -1,0 +1,404 @@
+---
+title: "Multi-Arm Study Support in nmaconsistent"
+author: "Mahmood Ahmad"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Multi-Arm Studies}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 8,
+  fig.height = 6
+)
+```
+
+# Multi-Arm Study Support in nmaconsistent
+
+This vignette explains how `nmaconsistent` handles multi-arm studies (trials that compare more than two treatments) in network meta-analysis and the methods implemented to properly account for within-study correlation.
+
+## Understanding Multi-Arm Studies
+
+### What Are Multi-Arm Studies?
+
+Multi-arm studies (also called multi-treatment trials) compare three or more treatments simultaneously. For example:
+
+```
+Study 1 (4-arm trial):
+  - Treatment A vs Treatment B
+  - Treatment A vs Treatment C
+  - Treatment A vs Treatment D
+  - Treatment B vs Treatment C
+  - Treatment B vs Treatment D
+  - Treatment C vs Treatment D
+```
+
+### Why Multi-Arm Studies Matter
+
+In multi-arm studies, comparisons from the same study are **correlated** because they share:
+- A common control/reference group
+- Study-specific effects
+- Patients from the same population
+
+This correlation must be accounted for in:
+- Variance calculations
+- Inconsistency detection
+- Confidence interval estimation
+
+## Multi-Arm Support in nmaconsistent
+
+All methods in `nmaconsistent` include multi-arm study support:
+
+| Method | Multi-Arm Handling | Implementation |
+|--------|-------------------|----------------|
+| **Bootstrap** | Preserves structure | Resamples by study (not comparison) |
+| **Contrast-Based** | Full covariance matrix | Uses `build_nma_covariance_matrix()` |
+| **KL Divergence** | Correlation adjustment | `estimate_direct_indirect_correlation()` |
+| **Hybrid** | SE adjustment | `adjust_nodesplit_se_multi_arm()` |
+| **Bayesian PPP** | Posterior adjustment | `adjust_ppp_multi_arm_discrepancy()` |
+
+## Identifying Multi-Arm Studies
+
+### Using Helper Functions
+
+```{r}
+library(nmaconsistent)
+library(netmeta)
+
+# Create example network with multi-arm studies
+multiarm_network <- create_mock_netmeta_multiarm(
+  n_studies_per_arm = 2,
+  max_arms = 4
+)
+
+# Identify multi-arm structure
+structure_info <- verify_multi_arm_structure(multiarm_network)
+print(structure_info)
+```
+
+### Manual Identification
+
+```{r}
+# Count comparisons per study
+study_counts <- table(multiarm_network$studlab)
+print(study_counts)
+
+# Multi-arm studies have >1 comparisons
+multi_arm_studies <- names(study_counts[study_counts > 1])
+cat("Multi-arm studies:", paste(multi_arm_studies, collapse = ", "), "\n")
+```
+
+## Within-Study Covariance
+
+### The Covariance Matrix
+
+For a multi-arm study with `k` comparisons, the covariance matrix `Σ` has:
+
+- **Diagonal elements:** Sampling variances (`seTE²`)
+- **Off-diagonal elements:** Covariance due to shared treatments
+
+```{r}
+# Build covariance matrix for a network
+Sigma <- build_nma_covariance_matrix(multiarm_network)
+
+# View covariance matrix (first 5x5)
+print(Sigma[1:5, 1:5])
+```
+
+### Covariance Structure
+
+For two comparisons sharing a treatment:
+
+```
+Cov(TE_ij, TE_ik) = τ²
+```
+
+Where:
+- `TE_ij` is effect of treatment j vs i
+- `TE_ik` is effect of treatment k vs i
+- `τ²` is between-study heterogeneity
+- Both comparisons share treatment i
+
+### Visualizing Covariance
+
+```{r fig.cap="Covariance Matrix Heatmap"}
+library(ggplot2)
+
+# Convert to long format for plotting
+cov_df <- expand.grid(i = 1:5, j = 1:5)
+cov_df$covariance <- Sigma[cov_df$i, cov_df$j]
+
+# Create heatmap
+ggplot(cov_df, aes(x = i, y = j, fill = covariance)) +
+  geom_tile() +
+  geom_text(aes(label = round(covariance, 3)), color = "white") +
+  scale_fill_gradient2(low = "white", mid = "gray90", high = "darkblue") +
+  labs(title = "Within-Study Covariance Matrix",
+       x = "Comparison", y = "Comparison") +
+  theme_minimal() +
+  coord_fixed()
+```
+
+## Method-Specific Multi-Arm Handling
+
+### Bootstrap Method
+
+The bootstrap method preserves multi-arm structure by resampling **entire studies**, not individual comparisons.
+
+```{r}
+# Bootstrap preserves multi-arm structure
+result <- bootstrap_inconsistency(multiarm_network, B = 50)
+
+# Each bootstrap sample includes all arms of selected studies
+# This maintains within-study correlation
+print(result)
+```
+
+**How it works:**
+1. Sample studies with replacement
+2. Include ALL comparisons from each selected study
+3. Preserves correlation structure automatically
+
+### Contrast-Based Method
+
+Uses full covariance matrix for proper weighting.
+
+```{r}
+# Contrast-based uses full covariance
+result <- contrast_inconsistency(multiarm_network)
+
+# Weight matrix W = Σ^(-1) accounts for multi-arm correlation
+print(result)
+```
+
+**Key function:**
+```r
+build_nma_covariance_matrix(network)
+# Returns Σ with:
+# - Diagonal: seTE² (sampling variance)
+# - Off-diagonal: τ² for comparisons sharing treatments
+```
+
+### KL Divergence Method
+
+Adjusts correlation estimate based on multi-arm studies.
+
+```{r}
+# KL divergence accounts for multi-arm correlation
+result <- kl_inconsistency(multiarm_network)
+
+# Correlation estimate includes:
+# 1. Network density contribution
+# 2. Multi-arm study contribution
+print(result)
+```
+
+**Correlation components:**
+```r
+# Base correlation from network density
+density_corr <- min(0.3, density * 0.4)
+
+# Additional correlation from multi-arm studies
+multi_arm_corr <- min(0.25, n_multi_arm / n_total * 0.4)
+
+# Total correlation (capped at 0.7)
+total_corr <- min(0.7, density_corr + multi_arm_corr)
+```
+
+### Hybrid Method
+
+Adjusts standard errors for node-splitting with multi-arm data.
+
+```{r}
+# Hybrid adjusts SE for multi-arm precision
+result <- local_global_hybrid(multiarm_network)
+
+# SE adjustment factor:
+# adjustment = 1 - (n_multi_arm / n_total) * 0.1
+# Multi-arm studies improve precision
+print(result)
+```
+
+## Testing Multi-Arm Support
+
+### Unit Tests for Multi-Arm Handling
+
+```{r}
+# Test covariance matrix properties
+cov_test <- test_multi_arm_covariance(multiarm_network)
+
+print(cov_test$passed)  # Should be TRUE
+print(cov_test$test_results)
+```
+
+### Properties Checked
+
+1. **Square matrix:** `nrow(Σ) == ncol(Σ)`
+2. **Symmetric:** `Σ == t(Σ)`
+3. **Positive diagonal:** `diag(Σ) > 0`
+4. **Non-zero off-diagonal:** Off-diagonal elements exist for multi-arm studies
+
+## Creating Multi-Arm Test Data
+
+### Helper Function
+
+```{r}
+# Create mock network with multi-arm studies
+test_network <- create_mock_netmeta_multiarm(
+  n_studies_per_arm = 3,
+  max_arms = 5
+)
+
+# Verify structure
+structure_info <- verify_multi_arm_structure(test_network)
+print(structure_info)
+```
+
+### Structure
+
+```{r}
+# The mock network includes:
+# - 3-arm studies (3 comparisons each)
+# - 4-arm studies (6 comparisons each)
+# - 2-arm studies (1 comparison each)
+```
+
+## Best Practices for Multi-Arm Networks
+
+### 1. Always Verify Structure
+
+```{r}
+# Check for multi-arm studies before analysis
+info <- verify_multi_arm_structure(your_network)
+cat(sprintf("Network has %d multi-arm studies\n",
+            info$n_multi_arm_studies))
+```
+
+### 2. Use Methods That Handle Correlation
+
+```{r}
+# Preferred methods for multi-heavy networks:
+# 1. Contrast-based (explicit covariance)
+# 2. Bootstrap (preserves structure)
+# 3. Hybrid (SE adjustment)
+```
+
+### 3. Check Covariance Matrix
+
+```{r}
+# Verify covariance matrix properties
+test_result <- test_multi_arm_covariance(your_network)
+if (!test_result$passed) {
+  warning("Covariance matrix has unexpected properties")
+}
+```
+
+### 4. Report Multi-Arm Information
+
+```{r eval=FALSE}
+# In publications, report:
+cat("Multi-Arm Analysis:\n")
+cat(sprintf("  Multi-arm studies: %d/%d\n",
+            n_multi_arm, n_total_studies))
+cat(sprintf("  Max arms per study: %d\n", max_arms))
+cat("  Covariance structure: Full (accounts for within-study correlation)\n")
+```
+
+## Common Issues and Solutions
+
+### Issue: Underestimated Variance
+
+**Problem:** Standard errors too small in multi-arm networks
+
+**Solution:** Use contrast-based method with full covariance
+
+```{r}
+result <- contrast_inconsistency(network)
+# Uses Σ^(-1) weighting
+```
+
+### Issue: Inconsistent Bootstrap CIs
+
+**Problem:** Bootstrap CIs don't include true value
+
+**Solution:** Increase bootstrap replications
+
+```{r}
+result <- bootstrap_inconsistency(network, B = 2000)
+# More replications = more stable CIs
+```
+
+### Issue: KL Divergence Warnings
+
+**Problem:** KL divergence produces warnings about correlation
+
+**Solution:** This is expected - the method automatically adjusts
+
+```{r}
+result <- kl_inconsistency(network)
+# Warnings about correlation are informational
+```
+
+## Advanced: Custom Covariance Structures
+
+### Specifying Custom τ²
+
+```{r}
+# Build covariance with custom heterogeneity
+custom_Sigma <- build_nma_covariance_matrix(
+  network,
+  tau2 = 0.10  # Custom between-study heterogeneity
+)
+```
+
+### Comparing Covariance Approaches
+
+```{r}
+# Compare: diagonal vs full covariance
+# Diagonal (incorrect for multi-arm):
+W_diagonal <- diag(1 / network$seTE^2)
+
+# Full (correct for multi-arm):
+W_full <- solve(build_nma_covariance_matrix(network))
+
+# Difference:
+cat("Condition number of diagonal:", rcond(W_diagonal), "\n")
+cat("Condition number of full:", rcond(W_full), "\n")
+```
+
+## Summary
+
+### Multi-Arm Support Checklist
+
+- [ ] Identify multi-arm studies in your network
+- [ ] Verify covariance matrix properties
+- [ ] Use methods with proper multi-arm handling
+- [ ] Report multi-arm characteristics in publications
+- [ ] Consider impact on variance and CI width
+
+### Key Takeaways
+
+1. **Multi-arm studies create correlation** between comparisons
+2. **All nmaconsistent methods account for this correlation**
+3. **Bootstrap** preserves structure automatically
+4. **Contrast-based** uses explicit covariance matrix
+5. **Other methods** include correlation adjustments
+
+## References
+
+1. Dias S, et al. (2013). Evidence synthesis for treatment networks. *Research Synthesis Methods*.
+2. White IR, et al. (2012). Network meta-analysis of randomized trials. *BMC Medical Research Methodology*.
+3. Salanti G (2012). Indirect and mixed-treatment comparison. *Wiley Interdisciplinary Reviews*.
+
+## See Also
+
+- [Getting Started](getting_started.html) for basic usage
+- [Method Comparison](method_comparison.html) for method details
+- [Simulation Validation](simulation_validation.html) for validation approach
