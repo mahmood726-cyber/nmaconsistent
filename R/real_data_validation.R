@@ -55,7 +55,6 @@
 #' plot(result)
 #' }
 #'
-#' @export
 #' @name real_data_validation
 NULL
 

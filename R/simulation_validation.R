@@ -62,7 +62,6 @@
 #' plot(result)
 #' }
 #'
-#' @export
 #' @name simulation_validation
 NULL
 

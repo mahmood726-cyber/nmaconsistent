@@ -57,7 +57,6 @@
 #' plot(result)
 #' }
 #'
-#' @export
 #' @name enhanced_bakeoff
 NULL
 

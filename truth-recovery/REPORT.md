@@ -45,15 +45,31 @@ metafor/netmeta via the `.Renviron` `R_LIBS_USER` fix; run via PowerShell.)
    must be sourced directly (`R/utils.R` + `R/kl_divergence_inconsistency.R`).
    → Fix the roxygen/NAMESPACE drift and declare `patchwork` in Suggests.
 
+## Fix applied (truth-recovery-fix branch — packaging bug)
+The NAMESPACE exported `enhanced_bakeoff`, `real_data_validation`, and
+`simulation_validation` as functions, but no such functions exist — only the entry
+points `run_enhanced_bakeoff` / `validate_real_data` / `run_simulation_validation`
+(plus the S3 `print.`/`plot.` methods of those classes). The stray exports came
+from roxygen doc-topic blocks (`@export` above `@name <topic>` + `NULL`). Removed
+the stray `@export` in `R/enhanced_bakeoff.R`, `R/real_data_validation.R`,
+`R/simulation_validation.R` and the matching `export(...)` lines in NAMESPACE.
+`patchwork` was already declared in DESCRIPTION (Imports).
+
+**Measured before→after:** `R CMD INSTALL` previously failed with
+`undefined exports: enhanced_bakeoff, real_data_validation, simulation_validation`;
+now `* DONE (nmaconsistent)`. `library(nmaconsistent)` loads (44 exports), the 3
+stale symbols are gone, and the real entry points remain exported. The package's
+detection code no longer needs to be `source()`d directly.
+
 ## What did NOT transfer
 NPE/conformal machinery is estimator-of-μ specific; this is an inconsistency
-*detector*, so the known-truth power/type-I harness (the same diagnostic-vs-truth
-design used across the sweep) transferred. The standard test is run via netmeta
-unchanged; the package's own novel methods were excluded for the infeasibility
-reason above.
+*detector*, so the known-truth power/type-I harness transferred. The flagship novel
+KL method remains computationally infeasible (finding 2, unchanged — not a code
+bug). The standard DBT test is run via netmeta unchanged.
 
 ## Reproduce
 ```
 Rscript truth-recovery/harness.R 30
 Rscript truth-recovery/test-truth-recovery.R
+R CMD INSTALL .    # now succeeds (was: undefined exports)
 ```
